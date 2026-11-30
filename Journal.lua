@@ -2388,7 +2388,7 @@ local function bossRows(d, rows, inside)
                 loot, mine, best, better = P.LootFor(stop.npc)
                 for _, thing in ipairs(loot) do weighed = weighed or thing.worth.known end
             end
-            local entry = {stop=true, listed=true, npc=stop.npc, name=stop.name, dead=stop.dead and true or false,
+            local entry = {stop=true, listed=true, npc=stop.npc, name=stop.name, dead=stop.dead and true or false, quest=stop.told and next(stop.told) ~= nil or nil,
                 next=inside and stop.next or nil, optional=stop.optional, mine=(not weighed) and mine or 0, best=best, better=better, lines={}}
             -- The owner (16.11.2026), as ChatGPT drew it: under a boss who drops a thing of the
             -- window of the best gear, "your best item" with its picture and name; under the
@@ -2408,6 +2408,35 @@ local function bossRows(d, rows, inside)
         end
     end
     if total == 0 then return {} end
+    -- The owner in Blackrock Depths, 29.11.2026: nineteen bosses "cover the whole screen; why
+    -- see them all?" A list of more than ten shows the next boss and four after him, any a quest of
+    -- the log asks for; the dead and the rest are one line that unfolds it all.
+    local MANY, AHEAD = 10, 5
+    if total > MANY then
+        if db and db.allBosses then
+            list[#list+1] = {plain="|cff9d9d9d" .. L"свернуть список боссов" .. "|r", bossMore=true}
+        else
+            local short, shown, hidden = {}, 0, 0
+            -- (From the next boss on: the ones passed before him only for a quest.)
+            local from = 1
+            for i, entry in ipairs(list) do if entry.next then from = i break end end
+            for i, entry in ipairs(list) do
+                if entry.dim then
+                    -- (A wing's line goes with the rest.)
+                    hidden = hidden + 0
+                elseif not entry.dead and ((i >= from and shown < AHEAD) or entry.quest) then
+                    short[#short+1] = entry
+                    shown = shown + 1
+                else
+                    hidden = hidden + 1
+                end
+            end
+            if hidden > 0 then
+                short[#short+1] = {plain="|cff9d9d9d" .. L"ещё боссов: " .. hidden .. L" — показать всех" .. "|r", bossMore=true}
+                list = short
+            end
+        end
+    end
     -- The owner: "the parts Bosses and Quests have to fold" (the layout of ChatGPT, approved).
     local head = {section=L"Боссы • убито " .. dead .. L" из " .. total, fold="bosses",
         about=L"Все боссы подземелья по порядку. Щелчок по боссу — его добыча. ПКМ — отметить убитым или вернуть. Щелчок по заголовку сворачивает список."}
@@ -2672,7 +2701,10 @@ local function layout(self)
                     end)
                 end
             end
-            local go = entry.go or (entry.door and function() openRoute({entrance=true}) end)
+            -- (No button to the way in on the green card: the owner, 27.11.2026, "the shortest
+            -- way to the entrance - remove it, it is a double" of "Вход" in the header. A click
+            -- on the card still sets the arrow.)
+            local go = entry.go
             if kind then block:Ready(kind, go, entry.goText, entry.goNote) end
         elseif entry.turnPlace then
             -- A place to hand in at (layout A of 23.11.2026): the place in gold and how far,
@@ -4030,6 +4062,11 @@ local function attach()
                 if entry.near then openRoute(entry.near, true) end
                 return
             end
+            if entry.bossMore then
+                db.allBosses = not db.allBosses or nil
+                P.Refresh()
+                return
+            end
             if entry.status or entry.plain then return end
             if entry.now then openRoute(entry.row) return end
             if entry.laterToggle then
@@ -4286,7 +4323,7 @@ local function initialize()
     -- What is new, once after an update (the owner, 15.11.2026: "let those who have the
     -- addon know there is an update and what is new"): a few lines in the chat, seconds
     -- after coming in. Not to a character new to the addon: the welcome page is for him.
-    local NEWS = "3.55.0"
+    local NEWS = "3.56.0"
     if not db.welcomed then
         db.newsSeen = NEWS
     elseif db.newsSeen ~= NEWS and C_Timer and C_Timer.After then
@@ -4295,9 +4332,9 @@ local function initialize()
             db.newsSeen = NEWS
             say(L"обновление " .. NEWS .. L", что нового:")
             for _, line in ipairs({
-                L"• окно розыгрыша добычи: кто что выбрал и кто ещё думает (/dq loot)",
-                L"• готовые к сдаче задания — в одном разделе «Сдать», по местам",
-                L"• кнопку у миникарты можно спрятать в настройках игры; SexyMap управляет ею",
+                L"• розыгрыш добычи: полоска времени, числа по ходу, чужие вещи красным",
+                L"• боссы засчитываются, даже если умерли не в твоей цели",
+                L"• без лишних заданий-наводок и повторов цепочек; длинный список боссов свёрнут",
             }) do
                 if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffe8dcc0" .. line .. "|r") end
             end
@@ -4670,9 +4707,34 @@ function P.Refresh()
                 -- The quest it waits for is on the page: that one says where the chain leads.
                 if later and byId[row.step] and not byId[row.step].leads then byId[row.step].leads = row.id end
             end
+            -- A chain that is a part of a longer one on the page is said by that one: Commander
+            -- Gor'shak and What Is Going On? lead to the second What Is Going On?, and the three
+            -- cards said "1. Disharmony of Flame" three times (the owner at Blackrock, 28.11.2026).
+            local covered = {}
+            if P.Chain then
+                -- (Only among the chains to be followed out here, at the same step now.)
+                local within = {}
+                for _, row in ipairs(result.rows) do
+                    if row.state ~= "done" and not row.levelLocked and not row.unknown and shelf(row) == "before" then
+                        local ok, steps = pcall(P.Chain, row.id)
+                        if ok and type(steps) == "table" and #steps > 1 then
+                            for i = 1, #steps - 1 do
+                                if steps[i] ~= row.id then within[steps[i] .. ":" .. tostring(row.step)] = true end
+                            end
+                        end
+                    end
+                end
+                for _, row in ipairs(result.rows) do
+                    if row.state ~= "done" and row.state ~= "active" and shelf(row) == "before" and within[row.id .. ":" .. tostring(row.step)] then
+                        covered[row] = true
+                        -- (The longer chain is the one shown, not held back behind this one.)
+                        listed[row.id] = nil
+                    end
+                end
+            end
             for _, row in ipairs(result.rows) do
                 local later = row.step ~= row.id and listed[row.step]
-                if row ~= focus and row.state ~= "done" and not later then table.insert(shelves[shelf(row)], row) end
+                if row ~= focus and row.state ~= "done" and not later and not covered[row] then table.insert(shelves[shelf(row)], row) end
             end
             -- A labelled shelf; brief rows are a title only, the label says the rest.
             local function put(label, about, brief, ...)
@@ -5032,8 +5094,13 @@ function P.Refresh()
                     if (row.handin or row.working or row.stepActive)
                         and not (row.fromDungeon and row.fromDungeon >= 0 and row.fromDungeon <= 600) then errandOut = true end
                     if row.stage == 3 and #byTheWay < 3 then
+                        -- (Each step once: three chains of Blackrock begin with the same
+                        -- "Disharmony of Flame", and the line said it three times - 27.11.2026.)
                         local verb = row.handin and (L"сдать") or row.working and (L"доделать") or (L"взять")
-                        byTheWay[#byTheWay+1] = verb .. " «" .. P.Title(row.step or row.id) .. "»"
+                        local said = verb .. " «" .. P.Title(row.step or row.id) .. "»"
+                        local again = false
+                        for _, before in ipairs(byTheWay) do again = again or before == said end
+                        if not again then byTheWay[#byTheWay+1] = said end
                     elseif row.stage == 2 and #asking < 3 then
                         asking[#asking+1] = "«" .. P.Title(row.step or row.id) .. "»"
                     end
@@ -5396,7 +5463,7 @@ local events = CreateFrame("Frame", "DungeonQuestForeverEvents")
 for _, event in ipairs({"PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP", "QUEST_DATA_LOAD_RESULT", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS"}) do
     events:RegisterEvent(event)
 end
-for _, event in ipairs({"PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "BOSS_KILL", "ENCOUNTER_END", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "LOOT_OPENED", "START_LOOT_ROLL"}) do
+for _, event in ipairs({"PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UNIT_HEALTH", "BOSS_KILL", "ENCOUNTER_END", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "LOOT_OPENED", "START_LOOT_ROLL"}) do
     pcall(events.RegisterEvent, events, event)
 end
 local sightings = {PLAYER_TARGET_CHANGED="target", UPDATE_MOUSEOVER_UNIT="mouseover"}
@@ -5602,6 +5669,20 @@ events:SetScript("OnEvent", function(_, event, id, name, _, _, success)
         end
         return
     end
+    -- The owner in the Sunken Temple, 26.11.2026: "we killed both dragons and it did not count
+    -- them." A boss dies with the target on him and nothing is said till the target changes;
+    -- or the group kills him on the other side of the hall. His health going to nothing, on the
+    -- target, the focus, a boss frame or a name bar, says it; and at the end of a fight the
+    -- name bars and the targets of the group are looked at.
+    if event == "UNIT_HEALTH" or event == "NAME_PLATE_UNIT_REMOVED" then
+        local unit = id
+        if db and type(unit) == "string" and not (issecretvalue and issecretvalue(unit))
+            and (unit == "target" or unit == "focus" or unit:match("^boss%d") or unit:match("^nameplate%d")) then
+            local ok, gone = pcall(UnitIsDead, unit)
+            if ok and gone and not (issecretvalue and issecretvalue(gone)) and seenDead(unit) and not pending then P.Refresh() end
+        end
+        return
+    end
     if sightings[event] or event == "NAME_PLATE_UNIT_ADDED" then
         if db then
             local unit = sightings[event] or id
@@ -5617,7 +5698,25 @@ events:SetScript("OnEvent", function(_, event, id, name, _, _, success)
         end
         return
     end
-    if event == "PLAYER_REGEN_ENABLED" and seenDead("target") then countsDirty = true end
+    if event == "PLAYER_REGEN_ENABLED" then
+        local any = false
+        for _, unit in ipairs({"target", "focus", "party1target", "party2target", "party3target", "party4target"}) do
+            local ok, news = pcall(seenDead, unit)
+            if ok and news then any = true end
+        end
+        for i = 1, 40 do
+            local unit = "nameplate" .. i
+            local okE, exists = pcall(UnitExists, unit)
+            if okE and exists and not (issecretvalue and issecretvalue(exists)) then
+                local okD, gone = pcall(UnitIsDead, unit)
+                if okD and gone and not (issecretvalue and issecretvalue(gone)) then
+                    local ok, news = pcall(seenDead, unit)
+                    if ok and news then any = true end
+                end
+            end
+        end
+        if any then countsDirty = true end
+    end
     if event == "PLAYER_REGEN_ENABLED" and P.TellNextWaiting then pcall(P.TellNextWaiting) end
     if event == "PLAYER_LOGIN" then initialize() end
     if (event == "QUEST_TURNED_IN" or event == "QUEST_ACCEPTED") and id and selected and result then
@@ -5685,7 +5784,15 @@ events:SetScript("OnEvent", function(_, event, id, name, _, _, success)
                         if distance and (not range or distance < range) then nearest, range = row, distance end
                     end
                 end
-                if nearest and not (atlas.Target and atlas.Target()) then P.Route(selected, nearest, true) end
+                -- (The arrow still on the one just taken or handed in is spent: the owner,
+                -- 26.11.2026, by the Atal'ai Exile with "Jammal'an the Prophet" taken: "it did
+                -- not move me on to the next step by itself.")
+                local now = atlas.Target and atlas.Target()
+                local spent = now and now.questID and (now.questID == advance.id or now.questID == advance.took or now.questID == advance.goal)
+                if nearest and (not now or spent) then
+                    local ok, text = pcall(P.Route, selected, nearest, false, true)
+                    if ok and type(text) == "string" then say(L"Дальше • " .. text) end
+                end
             else
                 local label = P.NextPickup(selected, result.rows, advance.id, advance.goal)
                 if label then say(label) end
@@ -5721,7 +5828,7 @@ SlashCmdList.FOREVERDUNGEONPREP = function(msg)
     if msg and msg:match("^%s*loot%s*$") then
         if P.ToggleLootWindow then
             local on = P.ToggleLootWindow()
-            say(on and (L"Окно розыгрыша добычи включено.") or (L"Окно розыгрыша добычи выключено: броски в окнах игры."))
+            say(on and (L"Окно розыгрыша добычи включено.") or (L"Окно розыгрыша добычи выключено: после /reload броски снова в окнах игры."))
         end
         return
     end

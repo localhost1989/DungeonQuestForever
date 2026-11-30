@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.56.0
+- Loot roll window: a time bar as on the game's own frame; what your class cannot wear is red (its icon, name and "Not for you"); each player's choice and number as the game tells them, from the roll history (matched by the item, also when the names are kept secret in an instance) and from the loot chat; a roll leaves the window some 25 seconds after you chose and it ended. The game's own roll frames no longer show alongside it.
+- Bosses count as killed when they die out of your target: by their health on the target, focus, boss frames and name bars, and at the end of a fight by the name bars and your group's targets.
+- Optional pointer quests are left out (QuestieDB's breadcrumbs): no more trips to Undercity for "Vivian Lagrave" or to Tanaris for "Yuka Screwspigot" before Blackrock Depths; Vivian in Kargath and Yuka by the mountain give their quests anyway.
+- A chain that is a part of a longer one at the same step is shown once, by the longer one.
+- A quest its giver does not offer when you talk to him goes under "Later" until your next level, and the arrow no longer leads there.
+- After a quest is taken or handed in, the arrow moves on to the next thing by itself, also when it is far away.
+- A long boss list (more than ten) shows the next boss, four after him and the ones a quest asks for; one line unfolds the rest.
+- The Sunken Temple: the arrow goes straight to the portal at the foot of the stairs, not to the top of the ruin.
+- The green "go in" card no longer has a button of its own (the Entrance button in the header does it); the "by the way" line names each quest once.
+
 ## 3.55.0
 - A loot roll window in place of the game's roll frames: every item rolled for, the seconds left, whether it is better than what you wear (or not for you), Need / Greed / Pass, and the five of the group: whether their class wears it, what each chose or that they are still thinking, the numbers and a crown for the winner. Drag it where you like; /dq loot turns it off and brings the game's frames back.
 - Quests ready to turn in are in one part, "Turn in", one line per place (a town or a zone) with who takes what; the nearest by the real way (teleports and flights counted) comes first, and the blue card on top leads there. A quest done by talking to someone says so: pick the line in the dialogue.

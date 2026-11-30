@@ -101,6 +101,10 @@ end
 -- walked through the portal once; after that the place he walked in at is used.
 local inner = {
     GNOMER = {mapID=1426, x=17.8, y=39.2, hint=L"портал в глубине тоннелей"},
+    -- (The Sunken Temple: the owner, 26.11.2026, "the mark for the way in is wrong" - the
+    -- database's door is the top of the ruin in the lake; the portal is at the foot of the
+    -- stairs down, where he walked in that day, kept on the map of the continent.)
+    ST = {mapID=1415, x=56.802, y=75.175, only=true, hint=L"внизу храма: по лестницам вниз до портала"},
 }
 local function portalOf(d)
     -- A cave with two portals (Maraudon): the one chosen on the page (P.PickPortal).
@@ -173,6 +177,9 @@ function P.Doors(d)
     end
     -- A cave written in by hand is two points even where the map cannot measure them.
     local apart = deep and (atlas.Span and atlas.Span(real, deep) or (inner[d.key] and 1000))
+    -- (No mouth to walk to first where the database's door is no way in: the top of the
+    -- Sunken Temple's ruin in the lake. The arrow goes to the portal at once.)
+    if deep and inner[d.key] and inner[d.key].only then apart = 0 end
     if not (deep and apart and apart > 80) then
         -- One door: the portal where it is known, else what the database gives.
         return {{id="deep", point=deep or real, label=deep and deep.label or nil, short=L"Ко входу", title=L"Вход • " .. name,

@@ -13,7 +13,9 @@ local L = P.L or function(s) return s end
 -- C_LootHistory.GetSortedInfoForDrop: each player's choice, his number and the winner.
 -- Names may come as secret values in an instance: they are only ever handed to SetText.
 
-local KEEP_DONE = 60          -- seconds a finished roll stays in the window
+-- (The owner, 26.11.2026: "hide it, a timer, some 25 seconds after the choice.") A roll stays
+-- this long after it is finished and chosen in, whichever comes later.
+local KEEP_DONE = 25
 local ROWS = 5
 
 local DICE = "Interface\\Buttons\\UI-GroupLoot-Dice-Up"
@@ -108,15 +110,39 @@ local function rowsOf(roll)
         list[#list+1] = m
         if m.key then byKey[m.key] = m end
     end
-    for _, info in ipairs(roll.infos or {}) do
+    -- The owner, 26.11.2026: "it does not show who rolled how much and what really came up;
+    -- only the winner at the end." The history named the players in a way the group's
+    -- names did not match (kept secret in an instance), and its rows were cut off past five.
+    -- Where its names cannot be matched, its rows are the list: they are the group.
+    local infos, unmatched = roll.infos or {}, 0
+    for _, info in ipairs(infos) do
+        local key = shortName(info.playerName)
+        if not ((key and byKey[key]) or info.isSelf) then unmatched = unmatched + 1 end
+    end
+    if unmatched > 0 then
+        list, byKey = {}, {}
+        for _, info in ipairs(infos) do
+            local row = {name=info.playerName, class=not secret(info.playerClass) and info.playerClass or nil, me=info.isSelf and true or nil}
+            row.key = shortName(info.playerName)
+            list[#list+1] = row
+            if row.key then byKey[row.key] = row end
+        end
+        table.sort(list, function(a, b) return (a.me and 1 or 0) > (b.me and 1 or 0) end)
+    end
+    for _, info in ipairs(infos) do
         local key = shortName(info.playerName)
         local row = (key and byKey[key]) or (info.isSelf and list[1] and list[1].me and list[1]) or nil
-        if not row then
-            row = {name=info.playerName, class=not secret(info.playerClass) and info.playerClass or nil}
-            list[#list+1] = row
-            if key then byKey[key] = row end
+        if row then row.state, row.roll, row.winner = info.state, info.roll, info.isWinner end
+    end
+    -- What the chat said of each (the game's lines "X has selected Need", "Need Roll - 87"),
+    -- for whoever the history has not told of yet.
+    for _, row in ipairs(list) do
+        local said = roll.chat and (row.me and roll.chat["@me"] or (row.key and roll.chat[row.key]))
+        if said then
+            if row.state == nil then row.state = said.state end
+            if row.roll == nil then row.roll = said.roll end
+            if said.won then row.winner = true end
         end
-        row.state, row.roll, row.winner = info.state, info.roll, info.isWinner
     end
     -- My own choice, known at the click before the history says it.
     if roll.mine and list[1] and list[1].me and list[1].state == nil then list[1].state = roll.mine end
@@ -189,7 +215,21 @@ local function newBlock()
         makeButton(f, COIN, L"Не откажусь", 2),
         makeButton(f, PASS, L"Отказаться", 0),
     }
-    f.buttons[1]:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -44)
+    -- The time left as a bar, as on the game's own roll frame (the owner, 26.11.2026: "a
+    -- proper timer"), the seconds on it.
+    f.bar = CreateFrame("StatusBar", nil, f)
+    f.bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -42)
+    f.bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -42)
+    f.bar:SetHeight(10)
+    if f.bar.SetStatusBarTexture then f.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar") end
+    if f.bar.SetStatusBarColor then f.bar:SetStatusBarColor(1, .82, 0) end
+    if f.bar.SetMinMaxValues then f.bar:SetMinMaxValues(0, 1) end
+    f.bar.back = f.bar:CreateTexture(nil, "BACKGROUND")
+    f.bar.back:SetAllPoints()
+    if f.bar.back.SetColorTexture then f.bar.back:SetColorTexture(0, 0, 0, .5) end
+    f.bar.text = f.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.bar.text:SetPoint("CENTER", f.bar, "CENTER", 0, 0)
+    f.buttons[1]:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -58)
     f.buttons[2]:SetPoint("LEFT", f.buttons[1], "RIGHT", 6, 0)
     f.buttons[3]:SetPoint("LEFT", f.buttons[2], "RIGHT", 6, 0)
     for _, b in ipairs(f.buttons) do
@@ -198,6 +238,7 @@ local function newBlock()
             if not roll or roll.done or roll.mine ~= nil then return end
             if RollOnLoot then pcall(RollOnLoot, roll.id, self.kind) end
             roll.mine = self.kind == 1 and S.NeedMainSpec or self.kind == 2 and S.Greed or S.Pass
+            roll.choseAt = now()
             P.LootWindowUpdate()
         end)
     end
@@ -205,7 +246,7 @@ local function newBlock()
     for i = 1, ROWS do
         local r = CreateFrame("Frame", nil, f)
         r:SetSize(WIDTH - 2 * PAD - 8, 18)
-        r:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -72 - (i - 1) * 19)
+        r:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -86 - (i - 1) * 19)
         r.class = r:CreateTexture(nil, "ARTWORK")
         r.class:SetSize(15, 15)
         r.class:SetPoint("LEFT", r, "LEFT", 2, 0)
@@ -232,7 +273,7 @@ local function newBlock()
         r.crown:SetTexture(CROWN)
         f.rows[i] = r
     end
-    f:SetHeight(72 + ROWS * 19 + 6)
+    f:SetHeight(86 + ROWS * 19 + 6)
     return f
 end
 
@@ -254,11 +295,25 @@ local function fill(f, roll)
     f.roll = roll
     f.icon.tex:SetTexture(roll.texture)
     local quality = roll.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[roll.quality]
-    f.name:SetText((quality and quality.hex or "|cffffffff") .. (roll.name or "?") .. "|r")
-    if f.name.SetTextColor and quality then f.name:SetTextColor(quality.r, quality.g, quality.b) end
-    f.note:SetText(roll.note or "")
+    -- What this class cannot wear in red, as the game marks it in the bags (the owner,
+    -- 26.11.2026: "so that I do not even read the ones that do not suit me").
+    local okClass, _, myClass = pcall(UnitClass, "player")
+    local foreign = roll.unusable or P.RollWears(okClass and myClass or nil, roll.link) == false
+    if f.icon.tex.SetVertexColor then
+        if foreign then f.icon.tex:SetVertexColor(1, .15, .15) else f.icon.tex:SetVertexColor(1, 1, 1) end
+    end
+    if foreign then
+        f.name:SetText("|cffff3030" .. (roll.name or "?") .. "|r")
+        if f.name.SetTextColor then f.name:SetTextColor(1, .19, .19) end
+        f.note:SetText("|cffff3030" .. L"Не для тебя" .. "|r")
+    else
+        f.name:SetText((quality and quality.hex or "|cffffffff") .. (roll.name or "?") .. "|r")
+        if f.name.SetTextColor and quality then f.name:SetTextColor(quality.r, quality.g, quality.b) end
+        f.note:SetText(roll.note or "")
+    end
     if roll.done then
         f.time:SetText(L"Завершено")
+        f.bar:Hide()
         local winner = roll.winnerName
         if roll.allPassed then f.won:SetText("|cff9d9d9d" .. L"Все отказались" .. "|r")
         elseif winner then
@@ -267,8 +322,12 @@ local function fill(f, roll)
             else f.won:SetText(L"Победитель: " .. winner .. ((type(roll.winnerRoll) == "number" and not secret(roll.winnerRoll)) and (" (" .. roll.winnerRoll .. ")") or "")) end
         else f.won:SetText("") end
     else
-        local left = math.max(0, math.floor((roll.ends or 0) - now() + .5))
-        f.time:SetText("|T" .. DICE .. ":14:14|t " .. left .. L" с")
+        local rest = math.max(0, (roll.ends or 0) - now())
+        local left = math.floor(rest + .5)
+        f.time:SetText("")
+        if f.bar.SetValue then f.bar:SetValue((roll.duration or 60) > 0 and rest / (roll.duration or 60) or 0) end
+        f.bar.text:SetText(left .. L" с")
+        f.bar:Show()
         f.won:SetText("")
     end
     for _, b in ipairs(f.buttons) do
@@ -307,7 +366,7 @@ function P.LootWindowUpdate()
     for i = #order, 1, -1 do
         local roll = rolls[order[i]]
         if roll and not roll.done and now() > (roll.ends or 0) + 20 then roll.done, roll.doneAt = true, now() end
-        if not roll or (roll.done and now() - (roll.doneAt or 0) > KEEP_DONE) then
+        if not roll or (roll.done and now() - math.max(roll.doneAt or 0, roll.choseAt or 0) > KEEP_DONE) then
             if roll then rolls[roll.id] = nil end
             table.remove(order, i)
         end
@@ -366,12 +425,14 @@ local function off() return P.char and P.char.lootWindowOff end
 
 function P.LootRollStarted(id, length)
     if off() or not (id and GetLootRollItemInfo) then return end
-    local ok, texture, name, _, quality, _, canNeed, canGreed = pcall(GetLootRollItemInfo, id)
+    local ok, texture, name, _, quality, _, canNeed, canGreed, _, reasonNeed = pcall(GetLootRollItemInfo, id)
     if not ok then return end
     local okLink, link = pcall(GetLootRollItemLink, id)
     local roll = rolls[id] or {}
     roll.id, roll.texture, roll.name, roll.quality = id, texture, name, quality
     roll.canNeed, roll.canGreed = canNeed, canGreed
+    -- (The game's own word: "your class may not roll Need on this item".)
+    roll.unusable = canNeed == false and reasonNeed == 1 or nil
     roll.link = okLink and link or nil
     roll.duration = (tonumber(length) or 60000) / 1000
     roll.ends = now() + roll.duration
@@ -380,6 +441,7 @@ function P.LootRollStarted(id, length)
     if not rolls[id] then order[#order+1] = id end
     rolls[id] = roll
     if makeWindow() then window:Show() end
+    pcall(P.HideGameRollFrames)
     P.LootWindowUpdate()
 end
 
@@ -395,11 +457,23 @@ function P.LootDropChanged(encounterID, lootListID)
         local r = rolls[id]
         if r and r.drop == key then roll = r break end
     end
+    -- (The owner, 26.11.2026: "the numbers do not come at once." The history's link is not
+    -- written as the roll's - other fields in it - so the two were never matched, and the
+    -- numbers came only with the chat at the end. Matched by the thing's number; and where
+    -- the link is kept secret, the oldest roll not matched yet takes the drop.)
     if not roll then
         local link = drop.itemHyperlink
+        local want = type(link) == "string" and not secret(link) and tonumber(link:match("item:(%d+)"))
         for _, id in ipairs(order) do
             local r = rolls[id]
-            if r and not r.drop and link and not secret(link) and r.link == link then roll = r break end
+            local have = r and r.link and tonumber(r.link:match("item:(%d+)"))
+            if r and not r.drop and not r.done and want and have == want then roll = r break end
+        end
+        if not roll and not want then
+            for _, id in ipairs(order) do
+                local r = rolls[id]
+                if r and not r.drop and not r.done then roll = r break end
+            end
         end
     end
     if not roll then return end
@@ -414,29 +488,121 @@ function P.LootDropChanged(encounterID, lootListID)
     P.LootWindowUpdate()
 end
 
--- The game's own frames step aside while the window holds their roll.
-local hooked = false
-local function hideGameFrames()
-    if hooked or not hooksecurefunc then return end
-    for i = 1, 4 do
-        local frame = _G and _G["GroupLootFrame" .. i]
-        if frame then
-            hooked = true
-            hooksecurefunc(frame, "Show", function(self)
-                if not off() and window and window:IsShown() and self.rollID and rolls[self.rollID] then self:Hide() end
-            end)
-            if frame:IsShown() and not off() and window and window:IsShown() and frame.rollID and rolls[frame.rollID] then frame:Hide() end
+-- The game's own lines about rolls in the loot chat, read with its own words in this
+-- client's language (LOOT_ROLL_NEED and the rest): who chose what, the number thrown, who won.
+-- (The narrow ones first: "You passed on" would read as a player named "You", and "X
+-- automatically passed on" as one named "X automatically".)
+local LINES = {
+    {"LOOT_ROLL_NEED_SELF", "need", true}, {"LOOT_ROLL_GREED_SELF", "greed", true},
+    {"LOOT_ROLL_PASSED_SELF_AUTO", "pass", true}, {"LOOT_ROLL_PASSED_SELF", "pass", true},
+    {"LOOT_ROLL_YOU_WON", "won", true},
+    {"LOOT_ROLL_PASSED_AUTO", "pass"}, {"LOOT_ROLL_PASSED_AUTO_FEMALE", "pass"},
+    {"LOOT_ROLL_ROLLED_NEED", "need"}, {"LOOT_ROLL_ROLLED_GREED", "greed"},
+    {"LOOT_ROLL_NEED", "need"}, {"LOOT_ROLL_GREED", "greed"}, {"LOOT_ROLL_PASSED", "pass"},
+    {"LOOT_ROLL_WON", "won"},
+}
+local patterns
+local function toPattern(text)
+    -- "%s has selected Need for: %s" -> "^(.+) has selected Need for: (.+)$"; "%1$s" too.
+    local out = text:gsub("%%%d%$([sd])", "%%%1")
+    out = out:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
+    out = out:gsub("%%s", "\1"):gsub("%%d", "\2")
+    out = out:gsub("\1", "(.+)"):gsub("\2", "(%%d+)")
+    return "^" .. out .. "$"
+end
+local function linePatterns()
+    if patterns then return patterns end
+    patterns = {}
+    for _, line in ipairs(LINES) do
+        local text = _G and _G[line[1]]
+        if type(text) == "string" and text ~= "" then patterns[#patterns+1] = {toPattern(text), line[2], line[3]} end
+    end
+    return patterns
+end
+P.LootLinePattern = toPattern
+
+function P.LootChatLine(text)
+    if type(text) ~= "string" or secret(text) or not text:find("|Hitem:", 1, true) then return false end
+    for _, line in ipairs(linePatterns()) do
+        local found = {text:match(line[1])}
+        if found[1] then
+            local link, name, number
+            for _, part in ipairs(found) do
+                if part:find("|Hitem:", 1, true) then link = part
+                elseif part:match("^%d+$") then number = tonumber(part)
+                else name = part end
+            end
+            local id = link and tonumber(link:match("item:(%d+)"))
+            if not id then return false end
+            local key = line[3] and "@me" or shortName(name)
+            if not key then return false end
+            -- The roll of that thing: the one not finished first, else the last one.
+            local target
+            for _, rid in ipairs(order) do
+                local r = rolls[rid]
+                local rlink = r and r.link
+                if rlink and tonumber(rlink:match("item:(%d+)")) == id then
+                    if not r.done or not target then target = r end
+                    if not r.done then break end
+                end
+            end
+            if not target then return false end
+            target.chat = target.chat or {}
+            local said = target.chat[key] or {}
+            target.chat[key] = said
+            if line[2] == "won" then
+                said.won = true
+                target.done, target.doneAt = true, target.doneAt or now()
+                if not line[3] then target.winnerName = target.winnerName or name
+                else target.winnerName = target.winnerName or (UnitName and UnitName("player")) end
+                target.winnerRoll = target.winnerRoll or number or said.roll
+            else
+                said.state = line[2] == "need" and S.NeedMainSpec or line[2] == "greed" and S.Greed or S.Pass
+                if number then said.roll = number end
+            end
+            return true
         end
     end
+    return false
 end
+
+-- The game's own roll frames are not shown while the window is on (the owner, 26.11.2026:
+-- "remove the standard loot roll, it is doubled now"): the game is not told of the rolls,
+-- as XLoot does it, and a frame that comes up all the same is put away. Off by /dq loot,
+-- they come back after a /reload.
+local hooked = false
+local function putAway(frame)
+    if off() then return end
+    frame:Hide()
+    if GroupLootContainer and GroupLootContainer_RemoveFrame then pcall(GroupLootContainer_RemoveFrame, GroupLootContainer, frame) end
+end
+local function hideGameFrames()
+    if off() then return end
+    if UIParent and UIParent.UnregisterEvent then
+        pcall(UIParent.UnregisterEvent, UIParent, "START_LOOT_ROLL")
+        pcall(UIParent.UnregisterEvent, UIParent, "CANCEL_LOOT_ROLL")
+    end
+    for i = 1, (NUM_GROUP_LOOT_FRAMES or 4) do
+        local frame = _G and _G["GroupLootFrame" .. i]
+        if frame then
+            if frame.UnregisterAllEvents then pcall(frame.UnregisterAllEvents, frame) end
+            pcall(putAway, frame)
+            if not hooked and hooksecurefunc then hooksecurefunc(frame, "Show", function(self) pcall(putAway, self) end) end
+        end
+    end
+    if _G and _G.GroupLootFrame1 then hooked = true end
+end
+P.HideGameRollFrames = hideGameFrames
 
 if CreateFrame and UIParent then
     local watch = CreateFrame("Frame", nil, UIParent)
-    for _, event in ipairs({"START_LOOT_ROLL", "CANCEL_LOOT_ROLL", "LOOT_HISTORY_UPDATE_DROP"}) do
+    for _, event in ipairs({"START_LOOT_ROLL", "CANCEL_LOOT_ROLL", "LOOT_HISTORY_UPDATE_DROP", "CHAT_MSG_LOOT", "PLAYER_ENTERING_WORLD"}) do
         pcall(watch.RegisterEvent, watch, event)
     end
     watch:SetScript("OnEvent", function(_, event, a, b)
-        if event == "START_LOOT_ROLL" then
+        if event == "PLAYER_ENTERING_WORLD" then
+            pcall(hideGameFrames)
+        elseif event == "START_LOOT_ROLL" then
             pcall(P.LootRollStarted, a, b)
             pcall(hideGameFrames)
         elseif event == "LOOT_HISTORY_UPDATE_DROP" then
@@ -446,8 +612,10 @@ if CreateFrame and UIParent then
             -- frame) and names the winner later: no more buttons; the others go on choosing
             -- till the time is up, and the history says the rest.
             local roll = rolls[a]
-            if roll then roll.closed = true end
+            if roll then roll.closed = true; roll.choseAt = roll.choseAt or now() end
             pcall(P.LootWindowUpdate)
+        elseif event == "CHAT_MSG_LOOT" then
+            if pcall(P.LootChatLine, a) then pcall(P.LootWindowUpdate) end
         end
     end)
 end
@@ -456,6 +624,14 @@ end
 function P.ToggleLootWindow()
     if not P.char then return end
     P.char.lootWindowOff = not P.char.lootWindowOff or nil
-    if P.char.lootWindowOff and window then window:Hide() end
+    if P.char.lootWindowOff then
+        if window then window:Hide() end
+        if UIParent and UIParent.RegisterEvent then
+            pcall(UIParent.RegisterEvent, UIParent, "START_LOOT_ROLL")
+            pcall(UIParent.RegisterEvent, UIParent, "CANCEL_LOOT_ROLL")
+        end
+    else
+        pcall(hideGameFrames)
+    end
     return not P.char.lootWindowOff
 end

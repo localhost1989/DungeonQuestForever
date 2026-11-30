@@ -2,6 +2,8 @@ local _, P = ...
 local QuestDB, NpcDB, ObjectDB, ItemDB = P.QuestDB or QuestDB, P.NpcDB or NpcDB, P.ObjectDB or ObjectDB, P.ItemDB or ItemDB
 local L = P.L or function(s) return s end
 local atlas = P.Core
+-- The steps the page wants taken, for P.NoteOffers: whose giver offers them or not.
+local wantedSteps = {}
 
 local function field(id, name)
     return QuestDB.Get(id, name)
@@ -183,6 +185,21 @@ end
 
 -- Several quests that shut each other out are one quest for the page: the one the
 -- character holds or has done, else the first of them.
+-- A quest that only points the way to another, optional (QuestieDB's breadcrumbForQuestId,
+-- read off by dungeon-quest-handoff for the quests in Data.lua, 28.11.2026). The owner at
+-- Blackrock: "the chain before the dungeon is worked out disgustingly" - he was sent to
+-- Undercity for "Vivian Lagrave" and to Tanaris for "Yuka Screwspigot", while Vivian in
+-- Kargath and Yuka by the mountain give their quests to anyone. Not listed unless taken,
+-- or unless the quest it points to is not offered without it (P.NoteOffers).
+P.Breadcrumbs = {[2398]=2240, [2861]=2846, [2864]=2865, [2923]=2922, [2925]=2924, [2927]=2926, [2931]=2930, [4128]=4126, [4133]=4134, [4324]=4136, [4766]=4764, [4769]=4768, [4907]=4734, [6562]=6563, [7492]=7489, [7494]=7488}
+local function pointer(id)
+    local onward = P.Breadcrumbs[id]
+    if not onward or done(id) or active(id) then return false end
+    local refused = P.char and type(P.char.notOffered) == "table" and P.char.notOffered[onward]
+    return not refused
+end
+P.Pointer = pointer
+
 local function twin(id, members)
     if done(id) or active(id) then return false end
     for _, alt in ipairs(field(id,"exclusiveTo") or {}) do
@@ -421,7 +438,7 @@ function P.Build(d)
     local ids = characterQuests(d)
     for _, id in ipairs(ids) do members[id] = true end
     for _, id in ipairs(ids) do
-        if not twin(id, members) and (done(id) or active(id) or availableBranch(id)) then
+        if not twin(id, members) and not pointer(id) and (done(id) or active(id) or availableBranch(id)) then
             local row = {id=id, step=id, share=share(id), inside=startsInside(id,d)}
             row.level = (atlas.Quests[id] or {}).level or field(id,"questLevel") or field(id,"requiredLevel") or 0
             if done(id) then
@@ -463,9 +480,17 @@ function P.Build(d)
                 local level = math.max(q.minLevel or 0, field(step,"requiredLevel") or 0)
                 row.step, row.state = step, "missing"
                 row.stepActive = step ~= id and active(step) or false
+                wantedSteps[step] = true
+                -- Asked of its giver at this level and not offered (P.NoteOffers): not now.
+                local refused = P.char and type(P.char.notOffered) == "table" and P.char.notOffered[step]
+                if refused and refused < UnitLevel("player") then P.char.notOffered[step], refused = nil, nil end
                 if level > UnitLevel("player") then
                     row.levelLocked = true
                     row.note = L"С уровня " .. level
+                    result.later = result.later+1
+                elseif refused then
+                    row.levelLocked = true
+                    row.note = L"Пока не даёт: " .. (P.Where(step, "starts") or (L"тот, кто даёт")) .. L" — видимо, нужен уровень выше"
                     result.later = result.later+1
                 elseif reason then
                     row.note, row.unknown = reason, true
@@ -1379,6 +1404,47 @@ function P.QuestHandsEvent(event)
     end)
 end
 
+-- The owner at Blackrock, 27.11.2026: "quests I am not the level for, it still leads me to
+-- them; I ran there twice for nothing." Apothecary Zinge does not offer Vivian Lagrave at 51
+-- though the database says 50. What a giver is talked to and does not offer, of the steps
+-- the page wants of him, is not offered at this level: kept till the next level, the page
+-- puts it under "later" and the arrow does not lead there.
+function P.NoteOffers(event)
+    local db = P.char
+    if not db then return end
+    local guid = giverNow()
+    local npc = guid and atlas.NpcIDFromGUID and atlas.NpcIDFromGUID(guid)
+    if not npc then return end
+    local ids, titles = {}, {}
+    if event == "GOSSIP_SHOW" and C_GossipInfo then
+        for _, quest in ipairs(C_GossipInfo.GetAvailableQuests and C_GossipInfo.GetAvailableQuests() or {}) do
+            if quest.questID then ids[quest.questID] = true end
+            if quest.title then titles[quest.title] = true end
+        end
+    elseif event == "QUEST_GREETING" then
+        for i = 1, GetNumAvailableQuests and GetNumAvailableQuests() or 0 do
+            local title = GetAvailableTitle and GetAvailableTitle(i)
+            if title then titles[title] = true end
+        end
+    else
+        return
+    end
+    local changed = false
+    for step in pairs(wantedSteps) do
+        local by = field(step, "startedBy")
+        local his = false
+        for _, giver in ipairs(type(by) == "table" and type(by[1]) == "table" and by[1] or {}) do his = his or giver == npc end
+        if his and not done(step) and not active(step) then
+            local offered = ids[step] or titles[P.Title(step) or ""]
+            db.notOffered = type(db.notOffered) == "table" and db.notOffered or {}
+            local was = db.notOffered[step]
+            db.notOffered[step] = (not offered) and (UnitLevel and UnitLevel("player")) or nil
+            changed = changed or was ~= db.notOffered[step]
+        end
+    end
+    if changed and P.Refresh then P.Refresh() end
+end
+
 if CreateFrame and UIParent then
     local hands = CreateFrame("Frame", "DungeonQuestForeverHands", UIParent)
     for _, event in ipairs({"QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_TURNED_IN"}) do
@@ -1387,6 +1453,7 @@ if CreateFrame and UIParent then
     hands:SetScript("OnEvent", function(_, event)
         -- Handed in by the player's own click too (a reward chosen): the next link follows.
         if event == "QUEST_TURNED_IN" then P.HandedIn() return end
+        if event == "GOSSIP_SHOW" or event == "QUEST_GREETING" then pcall(P.NoteOffers, event) end
         P.QuestHandsEvent(event)
     end)
 end
