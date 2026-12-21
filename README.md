@@ -47,9 +47,41 @@ Nothing else is needed. Put the `ForeverDungeonPrep` folder into
 - The round button on the minimap opens the settings; right-click opens the journal. It can be
   hidden in Options → AddOns → Dungeon Quest Forever. With SexyMap or a minimap button bag
   loaded, it is a LibDBIcon button they manage; the addon is also a LibDataBroker launcher.
-- `/dq` opens the list of dungeons. Other commands: `/dq welcome`, `/dq auto`, `/dq junk`,
-  `/dq dock`, `/dq cards`, `/dq bug`, `/dq bis`, `/dq done`, `/dq run` (a new run),
-  `/dq loot` (the loot roll window on or off), `/dq minimap`.
+- `/dq` (or `/dprep`) opens the list of dungeons. More commands are in [Slash commands](#slash-commands).
+
+### Slash commands
+
+Commands marked *toggle* switch a setting on or off each time you type them; the same switches are in the settings menu (the minimap button).
+
+| Command | What it does |
+| --- | --- |
+| `/dq` | Open the list of dungeons. |
+| `/dq book` | Open or close the journal (quests, bosses, loot). |
+| `/dq gear` | Open or close the best-items-for-your-class window. |
+| `/dq run` | Start a new run: the killed-boss marks are cleared. |
+| `/dq boss` | Pick the boss the arrow leads to (inside a dungeon). |
+| `/dq next` | Say what to do next in the dungeon: the next boss or pickup. |
+| `/dq where` | Say where you are. |
+| `/dq welcome` | Show the welcome page. |
+| `/dq junk` | Choose which junk quests to remove. |
+| `/dq bug` | Open the bug report window with the link and diagnostics. |
+| `/dq test` | Show the next-boss lines to you alone, as the group would see them. |
+| `/dq size 1.3` | Scale the panel (0.8 to 2). |
+| `/dq place` | Put the panel back beside the quest list. |
+| `/dq auto` | *Toggle:* take and hand in quests by itself. |
+| `/dq dock` | *Toggle:* panel in the quest column, or free to drag. |
+| `/dq cards` | *Toggle:* panel as cards, or in the game's quest look. |
+| `/dq back` | *Toggle:* dark panel background. |
+| `/dq column` | *Toggle:* the quest column no longer moves from under the action bars. |
+| `/dq paths` | *Toggle:* arrow follows walkable roads, or points straight. |
+| `/dq sign` | *Toggle:* mark over the needed character (turns name bars on). |
+| `/dq glow` | *Toggle:* highlight quest items and objects. |
+| `/dq ping` | *Toggle:* sound and message on entering a new dungeon room. |
+| `/dq loot` | *Toggle:* the loot roll window, or the game's own frames (after `/reload`). |
+| `/dq minimap` | *Toggle:* the minimap button. |
+| `/dq share` | *Toggle:* telling the group about the addon. |
+| `/dq bis` | *Toggle:* group chat after a boss: who is next and what drops. |
+| `/dq done` | *Toggle:* telling the group (or yelling) when a quest is done. |
 
 ## Bugs and ideas
 
@@ -141,8 +173,41 @@ GPL-3.0-or-later, see `LICENSE`.
 - `Журнал` открывает книгу: все задания, боссы и добыча подземелья.
 - Круглая кнопка у миникарты — настройки; правая кнопка по ней — журнал. Спрятать её можно в
   «Настройки → Модификации → Dungeon Quest Forever»; с SexyMap ею управляет он.
-- `/dq` — список подземелий. Ещё: `/dq welcome`, `/dq auto`, `/dq junk`, `/dq bug`,
-  `/dq loot` (окно розыгрыша), `/dq minimap`.
+- `/dq` (или `/dprep`) — список подземелий. Остальные команды — в разделе «Команды».
+
+### Команды
+
+Команды с пометкой *переключатель* включают и выключают настройку при каждом наборе; те же переключатели есть в меню настроек (кнопка у миникарты).
+
+| Команда | Что делает |
+| --- | --- |
+| `/dq` | Список подземелий. |
+| `/dq book` | Открыть или закрыть журнал (задания, боссы, добыча). |
+| `/dq gear` | Окно лучших вещей для класса. |
+| `/dq run` | Новый заход: отметки убитых боссов сбрасываются. |
+| `/dq boss` | Выбрать босса, к которому ведёт стрелка (внутри подземелья). |
+| `/dq next` | Сказать, что делать дальше: следующий босс или задание. |
+| `/dq where` | Сказать, где ты. |
+| `/dq welcome` | Страница приветствия. |
+| `/dq junk` | Выбрать мусорные задания для удаления. |
+| `/dq bug` | Окно отчёта об ошибке с адресом и строками для отчёта. |
+| `/dq test` | Показать только тебе строки о следующем боссе, как их увидит группа. |
+| `/dq size 1.3` | Размер панели (от 0.8 до 2). |
+| `/dq place` | Вернуть панель на место рядом со списком заданий. |
+| `/dq auto` | *Переключатель:* принимать и сдавать задания самому. |
+| `/dq dock` | *Переключатель:* панель в колонке заданий или свободная. |
+| `/dq cards` | *Переключатель:* панель карточками или как задания игры. |
+| `/dq back` | *Переключатель:* тёмный фон панели. |
+| `/dq column` | *Переключатель:* столбец задач не сдвигается из-под панелей способностей. |
+| `/dq paths` | *Переключатель:* стрелка по дорогам или напрямую. |
+| `/dq sign` | *Переключатель:* метка над нужным персонажем (включает полоски имён). |
+| `/dq glow` | *Переключатель:* подсветка предметов и объектов для заданий. |
+| `/dq ping` | *Переключатель:* сигнал при входе в новый зал подземелья. |
+| `/dq loot` | *Переключатель:* окно розыгрыша добычи или окна игры (после `/reload`). |
+| `/dq minimap` | *Переключатель:* кнопка у миникарты. |
+| `/dq share` | *Переключатель:* рассказывать группе об аддоне. |
+| `/dq bis` | *Переключатель:* писать в группу после босса, кто следующий и что падает. |
+| `/dq done` | *Переключатель:* писать о выполненном задании в группу или криком. |
 
 ## Ошибки и идеи
 
