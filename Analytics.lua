@@ -45,12 +45,12 @@ local actionIDs = {
 local commands = {
     run=true, book=true, gear=true, size=true, place=true, welcome=true, auto=true, junk=true,
     dock=true, cards=true, back=true, ping=true, glow=true, share=true, paths=true, sign=true,
-    minimap=true, bug=true, full=true, where=true, list=true, done=true, bis=true, test=true, column=true, yell=true, loot=true, tips=true,
+    minimap=true, bug=true, full=true, where=true, list=true, done=true, bis=true, test=true, column=true, yell=true, after=true, loot=true, tips=true,
 }
 -- Settings read once a session: a switch is on when the player turned that part off.
 local settings = {
     noAuto="Off_AutoQuests", boardFree="Off_Docked", boardCards="Off_GameLook", noPing="Off_RoomPing",
-    noGlow="Off_Glow", noShare="Off_TellGroup", noQuestDone="Off_QuestDone", noBis="Off_Bis", noQuestYell="Off_QuestYell", columnFixed="Off_ColumnMoves", noPaths="Off_Paths", noSign="Off_Sign",
+    noGlow="Off_Glow", noShare="Off_TellGroup", noQuestDone="Off_QuestDone", noBis="Off_Bis", noNext="Off_NextBoss", noQuestYell="Off_QuestYell", columnFixed="Off_ColumnMoves", noPaths="Off_Paths", noSign="Off_Sign",
     minimapHidden="Off_Minimap", arrowOff="Off_Arrow", planOff="Off_FloorPlan", boardBack="On_DarkBack",
 }
 local steps = {"BookOpened", "QuestRead", "RouteRequested"}

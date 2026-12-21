@@ -1178,9 +1178,21 @@ end
 -- of the game; the right button opens the journal; dragged, it goes round the rim and
 -- stays where it is left. /dq minimap hides it and brings it back.
 local minimapButton
+local menuToggles = {
+    column = {name=L"Сдвигать столбец задач из-под панелей способностей", get=function() return not db.columnFixed end},
+    loot = {name=L"Окно розыгрыша добычи", tooltip=L"После выключения набери /reload, чтобы вернуть окна игры.", get=function() return not (P.char and P.char.lootWindowOff) end},
+    bis = {name=L"Писать в группу, что падает с босса, на которого смотришь", get=function() return not db.noBis end},
+    after = {name=L"Писать в группу после убитого босса, кто следующий", get=function() return not db.noNext end},
+    yell = {name=L"Кричать о выполненном задании, когда ты без группы", get=function() return not db.noQuestYell end},
+    tips = {name=L"Подсказки по подземельям в группе", get=function() return db.partyTips ~= false end},
+}
 local function settingsMenu(owner, menu)
     if not db then return end
     local function slash(word) return function() SlashCmdList.FOREVERDUNGEONPREP(word) end end
+    local function toggle(word)
+        local setting = menuToggles[word]
+        menu:CreateCheckbox(setting.name, setting.get, slash(word))
+    end
     if menu.CreateTitle then menu:CreateTitle(title) end
     menu:CreateButton(L"Журнал: задания, боссы, добыча", function() if P.ToggleBook then P.ToggleBook(not browsing and selected or nil) end end)
     menu:CreateButton(L"Список подземелий", slash(""))
@@ -1194,8 +1206,8 @@ local function settingsMenu(owner, menu)
     gap()
     menu:CreateCheckbox(L"Панель в колонке заданий", function() return not db.boardFree end, slash("dock"))
     menu:CreateCheckbox(L"Вид как у заданий игры", function() return not db.boardCards end, slash("cards"))
-    menu:CreateCheckbox(L"Сдвигать столбец задач из-под панелей способностей", function() return not db.columnFixed end, slash("column"))
-    menu:CreateCheckbox(L"Окно розыгрыша добычи", function() return not (P.char and P.char.lootWindowOff) end, slash("loot"))
+    toggle("column")
+    toggle("loot")
     menu:CreateCheckbox(L"Тёмный фон панели", function() return db.boardBack == true end, slash("back"))
     gap()
     menu:CreateCheckbox(L"Вести стрелку по дорогам, в обход гор", function() return not db.noPaths end, slash("paths"))
@@ -1205,9 +1217,10 @@ local function settingsMenu(owner, menu)
     gap()
     menu:CreateCheckbox(L"Рассказывать группе и рейду об аддоне", function() return not db.noShare end, slash("share"))
     menu:CreateCheckbox(L"Писать о выполненном задании в группу или криком", function() return not db.noQuestDone end, slash("done"))
-    menu:CreateCheckbox(L"Писать в группу после босса, кто следующий и что с него падает", function() return not db.noBis end, slash("bis"))
-    menu:CreateCheckbox(L"Кричать о выполненном задании, когда ты без группы", function() return not db.noQuestYell end, slash("yell"))
-    menu:CreateCheckbox(L"Подсказки по подземельям в группе", function() return db.partyTips ~= false end, slash("tips"))
+    toggle("bis")
+    toggle("after")
+    toggle("yell")
+    toggle("tips")
     gap()
     menu:CreateCheckbox(L"Кнопка у миникарты", function() return not db.minimapHidden end, slash("minimap"))
     if menu.CreateDivider then menu:CreateDivider() end
@@ -1382,23 +1395,31 @@ function P.MinimapLib()
     return icon
 end
 
--- The same switch in the game's own settings: Options, AddOns, Dungeon Quest Forever.
+-- The game's own settings: Options, AddOns, Dungeon Quest Forever.
 local settingsMade = false
 function P.MinimapSettings()
     if settingsMade or not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnCategory) then return end
-    settingsMade = true
-    pcall(function()
-        local category = Settings.RegisterVerticalLayoutCategory(title)
-        local setting = Settings.RegisterProxySetting(category, "DQF_SHOW_MINIMAP_BUTTON", Settings.VarType.Boolean, L"Кнопка у миникарты", true,
-            function() return not (db and db.minimapHidden) end,
+    local category = Settings.RegisterVerticalLayoutCategory(title)
+    local setting = Settings.RegisterProxySetting(category, "DQF_SHOW_MINIMAP_BUTTON", Settings.VarType.Boolean, L"Кнопка у миникарты", true,
+        function() return not (db and db.minimapHidden) end,
+        function(value)
+            if not db then return end
+            db.minimapHidden = (not value) or nil
+            P.MinimapButton()
+        end)
+    Settings.CreateCheckbox(category, setting, L"Показывать круглую кнопку аддона у миникарты. Спрятанная, она возвращается здесь, в меню панели или командой /dq minimap.")
+    local function addToggle(word)
+        local toggle = menuToggles[word]
+        local proxy = Settings.RegisterProxySetting(category, "DQF_" .. word:upper(), Settings.VarType.Boolean, toggle.name, true,
+            toggle.get,
             function(value)
-                if not db then return end
-                db.minimapHidden = (not value) or nil
-                P.MinimapButton()
+                if toggle.get() ~= value then SlashCmdList.FOREVERDUNGEONPREP(word) end
             end)
-        Settings.CreateCheckbox(category, setting, L"Показывать круглую кнопку аддона у миникарты. Спрятанная, она возвращается здесь, в меню панели или командой /dq minimap.")
-        Settings.RegisterAddOnCategory(category)
-    end)
+        Settings.CreateCheckbox(category, proxy, toggle.tooltip)
+    end
+    for _, word in ipairs({"column", "loot", "bis", "after", "yell", "tips"}) do addToggle(word) end
+    Settings.RegisterAddOnCategory(category)
+    settingsMade = true
 end
 
 -- And when what the game lights is a thing a quest in the log asks for, it is said: a
@@ -4315,7 +4336,7 @@ local function initialize()
     -- The addon's own ground: dungeons and quests are read from QuestieDB here.
     if atlas.Init then atlas.Init(db) end
     if P.SeedEver then P.SeedEver() end
-    pcall(P.MinimapButton)
+    P.MinimapButton()
     -- The game's own light over usable things near the player, unless switched off.
     if not db.noGlow and atlas.ObjectGlow then pcall(atlas.ObjectGlow, true) end
     -- The page of welcome: once to a character, a few seconds after coming in, not in a fight.
@@ -5892,7 +5913,13 @@ SlashCmdList.FOREVERDUNGEONPREP = function(msg)
     if msg and msg:match("^%s*bis%s*$") then
         db.noBis = not db.noBis or nil
         say(db.noBis and (L"Что падает с боссов, больше не пишу.")
-            or (L"После каждого босса напишу в группу, кто следующий, что с него падает и кому из вас это лучшая вещь."))
+            or (L"Напишу в группу, что падает с босса, на которого смотрю."))
+        return
+    end
+    if msg and msg:match("^%s*after%s*$") then
+        db.noNext = not db.noNext or nil
+        say(db.noNext and (L"После босса о следующем боссе больше не пишу.")
+            or (L"После босса напишу в группу, кто следующий и что с него падает."))
         return
     end
     if msg and msg:match("^%s*yell%s*$") then
@@ -6436,7 +6463,7 @@ do
     -- test: /dq test - the same line whispered to the player alone, anywhere, at once
     -- (the owner, to see it as the group will: "send it to me now").
     function P.TellNext(d, test)
-        if not (db and d) or (db.noBis and not test) then return end
+        if not (db and d) or (db.noNext and not test) then return end
         local kind, to = channel(), nil
         if test then
             kind = "SELF"

@@ -47,6 +47,8 @@ Nothing else is needed. Put the `ForeverDungeonPrep` folder into
 - The round button on the minimap opens the settings; right-click opens the journal. It can be
   hidden in Options → AddOns → Dungeon Quest Forever. With SexyMap or a minimap button bag
   loaded, it is a LibDBIcon button they manage; the addon is also a LibDataBroker launcher.
+- Options → AddOns → Dungeon Quest Forever also has the quest column, loot roll, boss
+  announcements, solo quest yells, and party tips switches.
 - `/dq` (or `/dprep`) opens the list of dungeons. More commands are in [Slash commands](#slash-commands).
 
 ### Slash commands
@@ -80,7 +82,8 @@ Commands marked *toggle* switch a setting on or off each time you type them; the
 | `/dq loot` | *Toggle:* the loot roll window, or the game's own frames (after `/reload`). |
 | `/dq minimap` | *Toggle:* the minimap button. |
 | `/dq share` | *Toggle:* telling the group about the addon. |
-| `/dq bis` | *Toggle:* group chat after a boss: who is next and what drops. |
+| `/dq after` | *Toggle:* group chat after a boss is killed: who is next and what drops. |
+| `/dq bis` | *Toggle:* group chat of what a boss drops when you target him. |
 | `/dq yell` | *Toggle:* yelling about a finished quest when you are not in a group (the group message stays). |
 | `/dq tips` | *Toggle:* a short tip in party chat when you enter a dungeon as a group. |
 | `/dq done` | *Toggle:* telling the group (or yelling) when a quest is done. |
@@ -175,6 +178,8 @@ GPL-3.0-or-later, see `LICENSE`.
 - `Журнал` открывает книгу: все задания, боссы и добыча подземелья.
 - Круглая кнопка у миникарты — настройки; правая кнопка по ней — журнал. Спрятать её можно в
   «Настройки → Модификации → Dungeon Quest Forever»; с SexyMap ею управляет он.
+- Там же находятся переключатели столбца заданий, окна добычи, сообщений о боссах,
+  крика о заданиях без группы и подсказок группе.
 - `/dq` (или `/dprep`) — список подземелий. Остальные команды — в разделе «Команды».
 
 ### Команды
@@ -208,7 +213,8 @@ GPL-3.0-or-later, see `LICENSE`.
 | `/dq loot` | *Переключатель:* окно розыгрыша добычи или окна игры (после `/reload`). |
 | `/dq minimap` | *Переключатель:* кнопка у миникарты. |
 | `/dq share` | *Переключатель:* рассказывать группе об аддоне. |
-| `/dq bis` | *Переключатель:* писать в группу после босса, кто следующий и что падает. |
+| `/dq after` | *Переключатель:* писать в группу после убитого босса, кто следующий и что падает. |
+| `/dq bis` | *Переключатель:* писать в группу, что падает с босса, на которого смотришь. |
 | `/dq yell` | *Переключатель:* крик о выполненном задании без группы (в группе пишу как раньше). |
 | `/dq tips` | *Переключатель:* короткая подсказка в чат группы при входе в подземелье. |
 | `/dq done` | *Переключатель:* писать о выполненном задании в группу или криком. |
