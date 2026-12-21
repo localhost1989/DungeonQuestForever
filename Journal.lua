@@ -1206,6 +1206,7 @@ local function settingsMenu(owner, menu)
     menu:CreateCheckbox(L"Рассказывать группе и рейду об аддоне", function() return not db.noShare end, slash("share"))
     menu:CreateCheckbox(L"Писать о выполненном задании в группу или криком", function() return not db.noQuestDone end, slash("done"))
     menu:CreateCheckbox(L"Писать в группу после босса, кто следующий и что с него падает", function() return not db.noBis end, slash("bis"))
+    menu:CreateCheckbox(L"Кричать о выполненном задании, когда ты без группы", function() return not db.noQuestYell end, slash("yell"))
     menu:CreateCheckbox(L"Подсказки по подземельям в группе", function() return db.partyTips ~= false end, slash("tips"))
     gap()
     menu:CreateCheckbox(L"Кнопка у миникарты", function() return not db.minimapHidden end, slash("minimap"))
@@ -5894,6 +5895,12 @@ SlashCmdList.FOREVERDUNGEONPREP = function(msg)
             or (L"После каждого босса напишу в группу, кто следующий, что с него падает и кому из вас это лучшая вещь."))
         return
     end
+    if msg and msg:match("^%s*yell%s*$") then
+        db.noQuestYell = not db.noQuestYell or nil
+        say(db.noQuestYell and (L"Без группы о выполненных заданиях больше не кричу; в группе пишу по-прежнему.")
+            or (L"Без группы о выполненном задании крикну."))
+        return
+    end
     if msg and msg:match("^%s*tips%s*$") then
         db.partyTips = db.partyTips == false
         say(db.partyTips == false and (L"Подсказки по подземельям в группе больше не пишу.")
@@ -6629,7 +6636,7 @@ do
             if type(id) == "number" and id > 0 then
                 local done = C_QuestLog.IsComplete(id) and true or false
                 seen[id] = done
-                if announce and done and complete[id] == false and not (db and db.noQuestDone) then
+                if announce and done and complete[id] == false and not (db and db.noQuestDone) and not (db and db.noQuestYell and channel() == "YELL") then
                     local title = name(id)
                     if #queue < 5 then queue[#queue+1] = DONE .. (title and (" \226\128\148 " .. title) or "") end
                 end
