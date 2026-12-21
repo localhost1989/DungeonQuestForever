@@ -1194,6 +1194,8 @@ local function settingsMenu(owner, menu)
     gap()
     menu:CreateCheckbox(L"Панель в колонке заданий", function() return not db.boardFree end, slash("dock"))
     menu:CreateCheckbox(L"Вид как у заданий игры", function() return not db.boardCards end, slash("cards"))
+    menu:CreateCheckbox(L"Сдвигать столбец задач из-под панелей способностей", function() return not db.columnFixed end, slash("column"))
+    menu:CreateCheckbox(L"Окно розыгрыша добычи", function() return not (P.char and P.char.lootWindowOff) end, slash("loot"))
     menu:CreateCheckbox(L"Тёмный фон панели", function() return db.boardBack == true end, slash("back"))
     gap()
     menu:CreateCheckbox(L"Вести стрелку по дорогам, в обход гор", function() return not db.noPaths end, slash("paths"))
@@ -1204,6 +1206,7 @@ local function settingsMenu(owner, menu)
     menu:CreateCheckbox(L"Рассказывать группе и рейду об аддоне", function() return not db.noShare end, slash("share"))
     menu:CreateCheckbox(L"Писать о выполненном задании в группу или криком", function() return not db.noQuestDone end, slash("done"))
     menu:CreateCheckbox(L"Писать в группу после босса, кто следующий и что с него падает", function() return not db.noBis end, slash("bis"))
+    menu:CreateCheckbox(L"Подсказки по подземельям в группе", function() return db.partyTips ~= false end, slash("tips"))
     gap()
     menu:CreateCheckbox(L"Кнопка у миникарты", function() return not db.minimapHidden end, slash("minimap"))
     if menu.CreateDivider then menu:CreateDivider() end
@@ -5889,6 +5892,12 @@ SlashCmdList.FOREVERDUNGEONPREP = function(msg)
         db.noBis = not db.noBis or nil
         say(db.noBis and (L"Что падает с боссов, больше не пишу.")
             or (L"После каждого босса напишу в группу, кто следующий, что с него падает и кому из вас это лучшая вещь."))
+        return
+    end
+    if msg and msg:match("^%s*tips%s*$") then
+        db.partyTips = db.partyTips == false
+        say(db.partyTips == false and (L"Подсказки по подземельям в группе больше не пишу.")
+            or (L"При входе группой в подземелье напишу в чат короткую подсказку по нему."))
         return
     end
     if msg and msg:match("^%s*done%s*$") then

@@ -81,6 +81,7 @@ Commands marked *toggle* switch a setting on or off each time you type them; the
 | `/dq minimap` | *Toggle:* the minimap button. |
 | `/dq share` | *Toggle:* telling the group about the addon. |
 | `/dq bis` | *Toggle:* group chat after a boss: who is next and what drops. |
+| `/dq tips` | *Toggle:* a short tip in party chat when you enter a dungeon as a group. |
 | `/dq done` | *Toggle:* telling the group (or yelling) when a quest is done. |
 
 ## Bugs and ideas
@@ -207,6 +208,7 @@ GPL-3.0-or-later, see `LICENSE`.
 | `/dq minimap` | *Переключатель:* кнопка у миникарты. |
 | `/dq share` | *Переключатель:* рассказывать группе об аддоне. |
 | `/dq bis` | *Переключатель:* писать в группу после босса, кто следующий и что падает. |
+| `/dq tips` | *Переключатель:* короткая подсказка в чат группы при входе в подземелье. |
 | `/dq done` | *Переключатель:* писать о выполненном задании в группу или криком. |
 
 ## Ошибки и идеи
