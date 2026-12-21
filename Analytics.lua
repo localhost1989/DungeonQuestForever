@@ -43,7 +43,7 @@ local actionIDs = {
 }
 -- The words of /dq (and of the settings menu, which goes through them) that are counted.
 local commands = {
-    run=true, book=true, gear=true, size=true, place=true, welcome=true, auto=true, junk=true,
+    help=true, run=true, book=true, gear=true, size=true, place=true, welcome=true, auto=true, junk=true,
     dock=true, cards=true, back=true, ping=true, glow=true, share=true, paths=true, sign=true,
     minimap=true, bug=true, full=true, where=true, list=true, done=true, bis=true, test=true, column=true, yell=true, after=true, loot=true, tips=true,
 }

@@ -58,6 +58,7 @@ Commands marked *toggle* switch a setting on or off each time you type them; the
 | Command | What it does |
 | --- | --- |
 | `/dq` | Open the list of dungeons. |
+| `/dq help` | Show all commands in the game chat. |
 | `/dq book` | Open or close the journal (quests, bosses, loot). |
 | `/dq gear` | Open or close the best-items-for-your-class window. |
 | `/dq run` | Start a new run: the killed-boss marks are cleared. |
@@ -189,6 +190,7 @@ GPL-3.0-or-later, see `LICENSE`.
 | Команда | Что делает |
 | --- | --- |
 | `/dq` | Список подземелий. |
+| `/dq help` | Показать все команды в чате игры. |
 | `/dq book` | Открыть или закрыть журнал (задания, боссы, добыча). |
 | `/dq gear` | Окно лучших вещей для класса. |
 | `/dq run` | Новый заход: отметки убитых боссов сбрасываются. |
