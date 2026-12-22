@@ -9,6 +9,8 @@ local function section(first, last)
 end
 
 local menu = section("local minimapButton\n", "\n-- The owner, 20.11.2026:")
+local notifications = section("local registeredSettings = {}", "\nlocal headNote")
+local welcomeAuto = section('        local auto = CreateFrame("CheckButton"', "\n        frame.auto = auto")
 local settings = section("local settingsMade = false", "\n-- And when what the game lights")
 local filter = section("local function createFilterMenu()", "\nlocal function ")
 local slash = section('SLASH_FOREVERDUNGEONPREP1 = "/dq"', "\n-- ------------------------------------------")
@@ -16,7 +18,7 @@ local test = [=[
 local db = {}
 local title = "Dungeon Quest Forever"
 local L = function(s) return s end
-local events, dirty, minimapChanges, lootChanges = 0, 0, 0, 0
+local events, dirty, minimapChanges, lootChanges, flushes = 0, 0, 0, 0, 0
 local tracker = {
     MarkDirty=function() dirty = dirty + 1 end,
     Skin=function() end,
@@ -24,6 +26,7 @@ local tracker = {
 }
 local atlas = {ObjectGlow=function() return true end, Friendly=function() end}
 local P = {char=db, Refresh=function() end, WalkReset=function() end}
+P.QuestDoneFlush = function() flushes = flushes + 1 end
 P.ToggleLootWindow = function()
     lootChanges = lootChanges + 1
     db.lootWindowOff = not db.lootWindowOff or nil
@@ -71,7 +74,7 @@ local Settings = {
     end,
     RegisterAddOnCategory = function(category) category.registered = true end,
 }
-]=] .. menu .. "\n" .. settings .. "\n" .. filter .. "\n" .. slash .. [=[
+]=] .. notifications .. "\n" .. menu .. "\n" .. settings .. "\n" .. filter .. "\n" .. slash .. [=[
 db.noBis, db.boardBack, db.partyTips, db.minimapHidden = true, true, false, true
 P.MinimapSettings()
 P.MinimapSettings()
@@ -111,7 +114,7 @@ for _, word in ipairs(settingsOrder) do
     assert(setting.get() == initial and setting.displayed == initial, word .. " restore")
 end
 assert(count == 17)
-assert(dirty == 8 and lootChanges == 4 and minimapChanges == 4, "toggle side effects")
+assert(dirty == 8 and lootChanges == 4 and minimapChanges == 4 and flushes == 4, "toggle side effects")
 assert(checks[proxies.DQF_LOOT.name].tooltip:find("/reload", 1, true))
 createFilterMenu()
 local filterChecks = {}
@@ -122,6 +125,19 @@ tips.set()
 assert(not tips.get() and not proxies.DQF_TIPS.displayed and events == before, "filter menu display")
 tips.set()
 assert(tips.get() and proxies.DQF_TIPS.displayed and events == before, "filter menu restore")
+do
+    local frame = {CreateFontString=function() return {SetPoint=function() end, SetText=function() end} end}
+    local function CreateFrame()
+        return {
+            SetSize=function() end, SetPoint=function() end,
+            SetScript=function(self, _, callback) self.onClick = callback end,
+            GetChecked=function() return false end,
+        }
+    end
+]=] .. welcomeAuto .. [=[
+    auto.onClick(auto)
+    assert(db.noAuto and not proxies.DQF_AUTO.displayed, "welcome checkbox display")
+end
 ]=]
 
 local run, err = loadstring(test, "settings regression")

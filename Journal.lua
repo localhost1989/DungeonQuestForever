@@ -3,6 +3,11 @@ local L = P.L or function(s) return s end
 local atlas = P.Core
 local title = "Dungeon Quest Forever"
 local db, tracker, catalog, selected, result
+local registeredSettings = {}
+local function notifySetting(word)
+    local setting = registeredSettings[word]
+    if setting and setting.NotifyUpdate and not (setting.IsLocked and setting:IsLocked()) then setting:NotifyUpdate() end
+end
 local headNote      -- "взято K из N" for the heading of the section, in the look of the game's quests
 local unfolded      -- the quest unfolded on the panel: the goal of its chain, or itself
 local browsing, pending = false, false
@@ -649,7 +654,8 @@ function P.ColumnReset(point)
         if C_Timer and C_Timer.After and tracker and tracker.MarkDirty then C_Timer.After(0, function() tracker:MarkDirty() end) end
         return
     end
-    pcall(pushColumn, wanted, point)
+    local ok, err = pcall(pushColumn, wanted, point)
+    if not ok then columnFault(err) end
 end
 
 local function stepAside(self)
@@ -657,7 +663,8 @@ local function stepAside(self)
     local now = barMargin(self)
     if db and db.columnFixed then
         if wanted ~= 0 and not columnLocked() and frame.GetNumPoints then
-            if pcall(pushColumn, -wanted) then wanted = 0 end
+            local ok, err = pcall(pushColumn, -wanted)
+            if ok then wanted = 0 else columnFault(err) end
         end
         return barMargin(self)
     end
@@ -1030,6 +1037,7 @@ function P.ShowWelcome()
         auto:SetScript("OnClick", function(self)
             local on = self.GetChecked and self:GetChecked()
             db.noAuto = (not on) or nil
+            notifySetting("auto")
         end)
         frame.auto = auto
         local go = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -1182,7 +1190,7 @@ local menuToggles = {
     auto = {name=L"Принимать и сдавать задания самому", get=function() return not db.noAuto end},
     dock = {name=L"Панель в колонке заданий", get=function() return not db.boardFree end},
     cards = {name=L"Вид как у заданий игры", get=function() return not db.boardCards end},
-    column = {name=L"Сдвигать столбец задач из-под панелей способностей", get=function() return not db.columnFixed end},
+    column = {name=L"Сдвигать столбец задач из-под вертикальных панелей Bartender4", tooltip=L"Столбец сдвигается только при перекрытии видимой вертикальной панелью Bartender4.", get=function() return not db.columnFixed end},
     loot = {name=L"Окно розыгрыша добычи", tooltip=L"После выключения набери /reload, чтобы вернуть окна игры.", get=function() return not (P.char and P.char.lootWindowOff) end},
     back = {name=L"Тёмный фон панели", default=false, get=function() return db.boardBack == true end},
     paths = {name=L"Вести стрелку по дорогам, в обход гор", get=function() return not db.noPaths end},
@@ -1198,11 +1206,6 @@ local menuToggles = {
     minimap = {name=L"Кнопка у миникарты", tooltip=L"Показывать круглую кнопку аддона у миникарты. Спрятанная, она возвращается здесь, в меню панели или командой /dq minimap.", get=function() return not db.minimapHidden end},
 }
 local settingsOrder = {"auto", "dock", "cards", "column", "loot", "back", "paths", "sign", "glow", "ping", "share", "done", "bis", "after", "yell", "tips", "minimap"}
-local registeredSettings = {}
-local function notifySetting(word)
-    local setting = registeredSettings[word]
-    if setting and setting.NotifyUpdate and not (setting.IsLocked and setting:IsLocked()) then setting:NotifyUpdate() end
-end
 local function settingsMenu(owner, menu)
     if not db then return end
     local function slash(word) return function() SlashCmdList.FOREVERDUNGEONPREP(word) end end
@@ -5865,7 +5868,7 @@ local function slashCommand(msg)
             {"dock", L"Прикрепить панель к колонке заданий или разрешить её перемещать.", true},
             {"cards", L"Вид панели: карточки или задания игры.", true},
             {"back", L"Тёмный фон панели.", true},
-            {"column", L"Сдвигать колонку заданий из-под панелей способностей.", true},
+            {"column", L"Сдвигать колонку заданий при перекрытии вертикальной панелью Bartender4.", true},
             {"paths", L"Вести стрелку по дорогам или напрямую.", true},
             {"sign", L"Метка над нужным персонажем; включает полоски имён.", true},
             {"glow", L"Подсвечивать предметы и объекты для заданий.", true},
@@ -5978,6 +5981,7 @@ local function slashCommand(msg)
     end
     if msg and msg:match("^%s*yell%s*$") then
         db.noQuestYell = not db.noQuestYell or nil
+        if db.noQuestYell and P.QuestDoneFlush then P.QuestDoneFlush(false) end
         say(db.noQuestYell and (L"Без группы о выполненных заданиях больше не кричу; в группе пишу по-прежнему.")
             or (L"Без группы о выполненном задании крикну."))
         return
@@ -5990,6 +5994,7 @@ local function slashCommand(msg)
     end
     if msg and msg:match("^%s*done%s*$") then
         db.noQuestDone = not db.noQuestDone or nil
+        if db.noQuestDone and P.QuestDoneFlush then P.QuestDoneFlush(false) end
         say(db.noQuestDone and (L"О выполненных заданиях больше не пишу.")
             or (L"Когда задание выполнено, напишу об этом в группу, а без группы — криком."))
         return
@@ -6048,8 +6053,8 @@ local function slashCommand(msg)
     if msg and msg:match("^%s*column%s*$") then
         db.columnFixed = not db.columnFixed or nil
         if tracker then tracker:MarkDirty() end
-        say(db.columnFixed and (L"Столбец задач больше не сдвигается и возвращён на место. Из-под панелей уходит только список этого аддона.")
-            or (L"Весь столбец задач сдвигается из-под панелей способностей."))
+        say(db.columnFixed and (L"Столбец задач больше не будет сдвигаться из-под панелей Bartender4.")
+            or (L"Столбец задач будет сдвигаться, если его перекрывает вертикальная панель Bartender4."))
         return
     end
     if msg and msg:match("^%s*sign%s*$") then
@@ -6563,6 +6568,10 @@ do
         -- the game only for an item it has loaded: the items are asked for first, and the
         -- line goes when they are in, or after three seconds with what there is.
         local function say()
+            if not test and db.noNext then
+                if told[key] == now then told[key] = nil end
+                return
+            end
             local lines = P.NextLines(npcs, name)
             local f = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
             -- (The test, in the player's own chat as the party will see it, icons drawn: a
@@ -6692,8 +6701,14 @@ do
         if f then pcall(f, line, kind) end
     end
     local function flush(pressed)
-        if #queue == 0 or (InCombatLockdown and InCombatLockdown()) then return end
+        if #queue == 0 then return end
         local kind = channel()
+        if db and (db.noQuestDone or (db.noQuestYell and kind == "YELL")) then
+            queue = {}
+            if catcher then pcall(catcher.EnableKeyboard, catcher, false) end
+            return
+        end
+        if InCombatLockdown and InCombatLockdown() then return end
         local inside = IsInInstance and (IsInInstance()) or false
         if kind == "YELL" and not inside and not pressed then
             if catcher then pcall(catcher.EnableKeyboard, catcher, true) end

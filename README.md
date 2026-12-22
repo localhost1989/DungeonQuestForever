@@ -74,7 +74,7 @@ Commands marked *toggle* switch a setting on or off each time you type them; the
 | `/dq dock` | *Toggle:* panel in the quest column, or free to drag. |
 | `/dq cards` | *Toggle:* panel as cards, or in the game's quest look. |
 | `/dq back` | *Toggle:* dark panel background. |
-| `/dq column` | *Toggle:* move the quest column out from under the action bars. |
+| `/dq column` | *Toggle:* move the quest column when it overlaps a visible vertical Bartender4 bar. |
 | `/dq paths` | *Toggle:* arrow follows walkable roads, or points straight. |
 | `/dq sign` | *Toggle:* mark over the needed character (turns name bars on). |
 | `/dq glow` | *Toggle:* highlight quest items and objects. |
@@ -205,7 +205,7 @@ GPL-3.0-or-later, see `LICENSE`.
 | `/dq dock` | *Переключатель:* панель в колонке заданий или свободная. |
 | `/dq cards` | *Переключатель:* панель карточками или как задания игры. |
 | `/dq back` | *Переключатель:* тёмный фон панели. |
-| `/dq column` | *Переключатель:* сдвигать столбец задач из-под панелей способностей. |
+| `/dq column` | *Переключатель:* сдвигать столбец задач при перекрытии видимой вертикальной панелью Bartender4. |
 | `/dq paths` | *Переключатель:* стрелка по дорогам или напрямую. |
 | `/dq sign` | *Переключатель:* метка над нужным персонажем (включает полоски имён). |
 | `/dq glow` | *Переключатель:* подсветка предметов и объектов для заданий. |
