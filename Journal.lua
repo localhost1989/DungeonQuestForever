@@ -1179,13 +1179,30 @@ end
 -- stays where it is left. /dq minimap hides it and brings it back.
 local minimapButton
 local menuToggles = {
+    auto = {name=L"Принимать и сдавать задания самому", get=function() return not db.noAuto end},
+    dock = {name=L"Панель в колонке заданий", get=function() return not db.boardFree end},
+    cards = {name=L"Вид как у заданий игры", get=function() return not db.boardCards end},
     column = {name=L"Сдвигать столбец задач из-под панелей способностей", get=function() return not db.columnFixed end},
     loot = {name=L"Окно розыгрыша добычи", tooltip=L"После выключения набери /reload, чтобы вернуть окна игры.", get=function() return not (P.char and P.char.lootWindowOff) end},
+    back = {name=L"Тёмный фон панели", default=false, get=function() return db.boardBack == true end},
+    paths = {name=L"Вести стрелку по дорогам, в обход гор", get=function() return not db.noPaths end},
+    sign = {name=L"Метка над нужным персонажем (включает полоски имён)", get=function() return not db.noSign end},
+    glow = {name=L"Подсвечивать предметы для заданий", get=function() return not db.noGlow end},
+    ping = {name=L"Звук при входе в новый зал подземелья", get=function() return not db.noPing end},
+    share = {name=L"Рассказывать группе и рейду об аддоне", get=function() return not db.noShare end},
+    done = {name=L"Писать о выполненном задании в группу или криком", get=function() return not db.noQuestDone end},
     bis = {name=L"Писать в группу, что падает с босса, на которого смотришь", get=function() return not db.noBis end},
-    after = {name=L"Писать в группу после убитого босса, кто следующий", get=function() return not db.noNext end},
+    after = {name=L"Писать в группу после убитого босса, кто следующий и что с него падает", get=function() return not db.noNext end},
     yell = {name=L"Кричать о выполненном задании, когда ты без группы", get=function() return not db.noQuestYell end},
     tips = {name=L"Подсказки по подземельям в группе", get=function() return db.partyTips ~= false end},
+    minimap = {name=L"Кнопка у миникарты", tooltip=L"Показывать круглую кнопку аддона у миникарты. Спрятанная, она возвращается здесь, в меню панели или командой /dq minimap.", get=function() return not db.minimapHidden end},
 }
+local settingsOrder = {"auto", "dock", "cards", "column", "loot", "back", "paths", "sign", "glow", "ping", "share", "done", "bis", "after", "yell", "tips", "minimap"}
+local registeredSettings = {}
+local function notifySetting(word)
+    local setting = registeredSettings[word]
+    if setting and setting.NotifyUpdate and not (setting.IsLocked and setting:IsLocked()) then setting:NotifyUpdate() end
+end
 local function settingsMenu(owner, menu)
     if not db then return end
     local function slash(word) return function() SlashCmdList.FOREVERDUNGEONPREP(word) end end
@@ -1202,27 +1219,27 @@ local function settingsMenu(owner, menu)
     -- (The owner, 20.11.2026, agreed: the ticks in groups - the quests, the panel, the way,
     -- the chat, the button - and two captions said plainly.)
     local function gap() if menu.CreateDivider then menu:CreateDivider() end end
-    menu:CreateCheckbox(L"Принимать и сдавать задания самому", function() return not db.noAuto end, slash("auto"))
+    toggle("auto")
     gap()
-    menu:CreateCheckbox(L"Панель в колонке заданий", function() return not db.boardFree end, slash("dock"))
-    menu:CreateCheckbox(L"Вид как у заданий игры", function() return not db.boardCards end, slash("cards"))
+    toggle("dock")
+    toggle("cards")
     toggle("column")
     toggle("loot")
-    menu:CreateCheckbox(L"Тёмный фон панели", function() return db.boardBack == true end, slash("back"))
+    toggle("back")
     gap()
-    menu:CreateCheckbox(L"Вести стрелку по дорогам, в обход гор", function() return not db.noPaths end, slash("paths"))
-    menu:CreateCheckbox(L"Метка над нужным персонажем (включает полоски имён)", function() return not db.noSign end, slash("sign"))
-    menu:CreateCheckbox(L"Подсвечивать предметы для заданий", function() return not db.noGlow end, slash("glow"))
-    menu:CreateCheckbox(L"Звук при входе в новый зал подземелья", function() return not db.noPing end, slash("ping"))
+    toggle("paths")
+    toggle("sign")
+    toggle("glow")
+    toggle("ping")
     gap()
-    menu:CreateCheckbox(L"Рассказывать группе и рейду об аддоне", function() return not db.noShare end, slash("share"))
-    menu:CreateCheckbox(L"Писать о выполненном задании в группу или криком", function() return not db.noQuestDone end, slash("done"))
+    toggle("share")
+    toggle("done")
     toggle("bis")
     toggle("after")
     toggle("yell")
     toggle("tips")
     gap()
-    menu:CreateCheckbox(L"Кнопка у миникарты", function() return not db.minimapHidden end, slash("minimap"))
+    toggle("minimap")
     if menu.CreateDivider then menu:CreateDivider() end
     menu:CreateButton(L"Убрать мусорные задания", slash("junk"))
     menu:CreateButton(L"Страница приветствия", slash("welcome"))
@@ -1400,24 +1417,18 @@ local settingsMade = false
 function P.MinimapSettings()
     if settingsMade or not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnCategory) then return end
     local category = Settings.RegisterVerticalLayoutCategory(title)
-    local setting = Settings.RegisterProxySetting(category, "DQF_SHOW_MINIMAP_BUTTON", Settings.VarType.Boolean, L"Кнопка у миникарты", true,
-        function() return not (db and db.minimapHidden) end,
-        function(value)
-            if not db then return end
-            db.minimapHidden = (not value) or nil
-            P.MinimapButton()
-        end)
-    Settings.CreateCheckbox(category, setting, L"Показывать круглую кнопку аддона у миникарты. Спрятанная, она возвращается здесь, в меню панели или командой /dq minimap.")
     local function addToggle(word)
         local toggle = menuToggles[word]
-        local proxy = Settings.RegisterProxySetting(category, "DQF_" .. word:upper(), Settings.VarType.Boolean, toggle.name, true,
+        local id = word == "minimap" and "DQF_SHOW_MINIMAP_BUTTON" or "DQF_" .. word:upper()
+        local proxy = Settings.RegisterProxySetting(category, id, Settings.VarType.Boolean, toggle.name, toggle.default ~= false,
             toggle.get,
             function(value)
                 if toggle.get() ~= value then SlashCmdList.FOREVERDUNGEONPREP(word) end
             end)
+        registeredSettings[word] = proxy
         Settings.CreateCheckbox(category, proxy, toggle.tooltip)
     end
-    for _, word in ipairs({"column", "loot", "bis", "after", "yell", "tips"}) do addToggle(word) end
+    for _, word in ipairs(settingsOrder) do addToggle(word) end
     Settings.RegisterAddOnCategory(category)
     settingsMade = true
 end
@@ -3217,8 +3228,9 @@ local function createFilterMenu()
     button:HookScript("OnEnter", function() tip(button, L"Фильтры подземелий") end)
     button:HookScript("OnLeave", function() GameTooltip:Hide() end)
     button:SetupMenu(function(_, menu)
-        menu:CreateCheckbox(L"Подсказки в пати", function() return db.partyTips ~= false end, function()
+        menu:CreateCheckbox(L"Подсказки в пати", menuToggles.tips.get, function()
             db.partyTips = db.partyTips == false
+            notifySetting("tips")
         end)
         menu:CreateCheckbox(L"Скрыть сданные", function() return db.hideDone and not db.fullCatalog end, function()
             db.hideDone = db.fullCatalog or not db.hideDone
@@ -5828,7 +5840,7 @@ events:SetScript("OnEvent", function(_, event, id, name, _, _, success)
 end)
 SLASH_FOREVERDUNGEONPREP1 = "/dq"
 SLASH_FOREVERDUNGEONPREP2 = "/dprep"
-SlashCmdList.FOREVERDUNGEONPREP = function(msg)
+local function slashCommand(msg)
     if not db then return end
     if P.Track then P.Track("Command", msg) end
     if msg and msg:match("^%s*help%s*$") then
@@ -6081,6 +6093,11 @@ SlashCmdList.FOREVERDUNGEONPREP = function(msg)
         tracker:SetCollapsed(false)
         browse()
     end
+end
+SlashCmdList.FOREVERDUNGEONPREP = function(msg)
+    slashCommand(msg)
+    local word = type(msg) == "string" and msg:match("^%s*(%a+)%s*$")
+    if word then notifySetting(word) end
 end
 
 -- ------------------------------------------

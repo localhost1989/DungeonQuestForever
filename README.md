@@ -47,8 +47,7 @@ Nothing else is needed. Put the `ForeverDungeonPrep` folder into
 - The round button on the minimap opens the settings; right-click opens the journal. It can be
   hidden in Options → AddOns → Dungeon Quest Forever. With SexyMap or a minimap button bag
   loaded, it is a LibDBIcon button they manage; the addon is also a LibDataBroker launcher.
-- Options → AddOns → Dungeon Quest Forever also has the quest column, loot roll, boss
-  announcements, solo quest yells, and party tips switches.
+- Options → AddOns → Dungeon Quest Forever has the same switches as the minimap menu.
 - `/dq` (or `/dprep`) opens the list of dungeons. More commands are in [Slash commands](#slash-commands).
 
 ### Slash commands
@@ -75,7 +74,7 @@ Commands marked *toggle* switch a setting on or off each time you type them; the
 | `/dq dock` | *Toggle:* panel in the quest column, or free to drag. |
 | `/dq cards` | *Toggle:* panel as cards, or in the game's quest look. |
 | `/dq back` | *Toggle:* dark panel background. |
-| `/dq column` | *Toggle:* the quest column no longer moves from under the action bars. |
+| `/dq column` | *Toggle:* move the quest column out from under the action bars. |
 | `/dq paths` | *Toggle:* arrow follows walkable roads, or points straight. |
 | `/dq sign` | *Toggle:* mark over the needed character (turns name bars on). |
 | `/dq glow` | *Toggle:* highlight quest items and objects. |
@@ -179,8 +178,7 @@ GPL-3.0-or-later, see `LICENSE`.
 - `Журнал` открывает книгу: все задания, боссы и добыча подземелья.
 - Круглая кнопка у миникарты — настройки; правая кнопка по ней — журнал. Спрятать её можно в
   «Настройки → Модификации → Dungeon Quest Forever»; с SexyMap ею управляет он.
-- Там же находятся переключатели столбца заданий, окна добычи, сообщений о боссах,
-  крика о заданиях без группы и подсказок группе.
+- Там же находятся те же переключатели, что и в меню у миникарты.
 - `/dq` (или `/dprep`) — список подземелий. Остальные команды — в разделе «Команды».
 
 ### Команды
@@ -207,7 +205,7 @@ GPL-3.0-or-later, see `LICENSE`.
 | `/dq dock` | *Переключатель:* панель в колонке заданий или свободная. |
 | `/dq cards` | *Переключатель:* панель карточками или как задания игры. |
 | `/dq back` | *Переключатель:* тёмный фон панели. |
-| `/dq column` | *Переключатель:* столбец задач не сдвигается из-под панелей способностей. |
+| `/dq column` | *Переключатель:* сдвигать столбец задач из-под панелей способностей. |
 | `/dq paths` | *Переключатель:* стрелка по дорогам или напрямую. |
 | `/dq sign` | *Переключатель:* метка над нужным персонажем (включает полоски имён). |
 | `/dq glow` | *Переключатель:* подсветка предметов и объектов для заданий. |
