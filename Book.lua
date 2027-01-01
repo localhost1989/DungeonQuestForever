@@ -629,9 +629,55 @@ local function bossPage(stop)
         state=stop.dead and "dead" or "boss", body=table.concat(lines, "\n"), stop=stop}
 end
 
+-- The quest book remains open while the character accepts and turns in quests.
+-- Refreshing data must rebind the selected row, not keep the now-stale copy.
+-- An auto-selected chain follows the new current step; manual history stays put.
+local function syncPicked()
+    if not picked or mode ~= "quests" then return end
+    local old = picked
+    for _, item in ipairs(items) do
+        if item.kind == "quest"
+            and ((old.kind == "quest" and old.row.id == item.row.id)
+                or (old.kind == "step" and old.of.id == item.row.id)) then
+            if old.kind == "quest" then
+                picked = item
+            elseif old.autoCurrent then
+                picked = currentChainStep(item)
+            else
+                local found
+                for i, id in ipairs(item.steps or {}) do
+                    if id == old.id then
+                        picked = {kind="step", id=id, index=i, of=item.row, state=stepState(id, i, item.now)}
+                        found = true
+                        break
+                    end
+                end
+                if not found then picked = currentChainStep(item) end
+            end
+            return
+        elseif item.kind == "boss" and old.kind == "boss" and item.stop.name == old.stop.name then
+            picked = item
+            return
+        end
+    end
+    picked = nil
+end
+
+-- Adjust the left page so the selected stage is visible, including long chains.
+local function focusChainStep(chainID, stepID)
+    build()
+    for i, item in ipairs(items) do
+        if item.kind == "step" and item.of.id == chainID and item.id == stepID then
+            offset = math.max(0, i - math.min((item.index or 1) + 2, 10))
+            return
+        end
+    end
+end
+
 local function draw()
     if not (book and book:IsShown()) then return end
     local result = build()
+    syncPicked()
     local view = {items=items}
     book.view = view
     -- The head of the left page.
@@ -749,7 +795,9 @@ local function draw()
         book.statusSign:SetTexture(SIGN[page.state] or SIGN.take)
         book.statusPlate:Show()
         book.body:SetText(page.body)
-        book.go:SetShown(page.row ~= nil and page.state ~= "done")
+        book.go.label:SetText(page.chainNow and page.chainStep ~= page.chainNow
+            and (L"Путь к текущему шагу") or (L"Показать путь"))
+        book.go:SetShown(page.row ~= nil and page.state ~= "done" and not page.row.levelLocked)
     else
         book.title:SetText(mode == "dungeons" and (L"Выбери подземелье") or name)
         book.info:SetText("")
@@ -1004,13 +1052,21 @@ local function create()
         -- says so when pointed at.)
         row:SetScript("OnEnter", function(self)
             local it = self.item
-            if not (it and it.kind == "dungeon" and GameTooltip) then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(atlas.DungeonName(it.d), 1, .82, .35)
-            GameTooltip:AddLine(L"Щелчок — задания этого подземелья.", 1, 1, 1, true)
-            GameTooltip:AddLine(it.marked and (L"ПКМ — вернуть в работу.")
-                or (L"ПКМ — отметить пройденным, если больше туда не пойдёшь: оно уйдёт из списка. Кнопка «Показать пройденные» вернёт его."), 1, 1, 1, true)
-            GameTooltip:Show()
+            if not (it and GameTooltip) then return end
+            if it.kind == "quest" and it.steps then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(P.Title(it.row.id) or "?", 1, .82, .35)
+                GameTooltip:AddLine(L"Цепочка: сейчас шаг " .. (it.now or 1) .. "/" .. #it.steps, 1, 1, 1)
+                GameTooltip:AddLine(L"ЛКМ — текущий шаг и его прогресс. ПКМ — раскрыть или свернуть цепочку.", .85, .85, .85, true)
+                GameTooltip:Show()
+            elseif it.kind == "dungeon" then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(atlas.DungeonName(it.d), 1, .82, .35)
+                GameTooltip:AddLine(L"Щелчок — задания этого подземелья.", 1, 1, 1, true)
+                GameTooltip:AddLine(it.marked and (L"ПКМ — вернуть в работу.")
+                    or (L"ПКМ — отметить пройденным, если больше туда не пойдёшь: оно уйдёт из списка. Кнопка «Показать пройденные» вернёт его."), 1, 1, 1, true)
+                GameTooltip:Show()
+            end
         end)
         row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         row.plate = row:CreateTexture(nil, "BACKGROUND")
@@ -1056,8 +1112,17 @@ local function create()
                 if P.Refresh then P.Refresh() end
             elseif item.kind == "quest" then
                 P.Track("QuestRead")
-                picked = item
-                if item.steps then openChain[item.row.id] = not openChain[item.row.id] or nil end
+                if item.steps and mouse == "RightButton" then
+                    openChain[item.row.id] = not openChain[item.row.id] or nil
+                elseif item.steps then
+                    -- The quest heading opens the next actionable chain stage, not
+                    -- the terminal quest (many stages have identical names).
+                    openChain[item.row.id] = true
+                    picked, lootAt = currentChainStep(item), 0
+                    focusChainStep(item.row.id, picked.id)
+                else
+                    picked, lootAt = item, 0
+                end
             elseif item.kind ~= "label" then
                 if item.kind == "boss" then P.Track("BossRead") end
                 picked, lootAt = item, 0
@@ -1321,7 +1386,11 @@ function P.OpenBook(d, questID)
     if questID then
         for _, item in ipairs(items) do
             if item.kind == "quest" and (item.row.id == questID or item.row.step == questID) then
-                picked = item
+                picked = currentChainStep(item)
+                if item.steps then
+                    openChain[item.row.id] = true
+                    focusChainStep(item.row.id, picked.id)
+                end
                 P.Track("QuestRead")
                 break
             end
