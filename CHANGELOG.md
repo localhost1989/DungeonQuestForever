@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.56.6
+- Verified quest quiz answers are built in: Braug Dimspirit (Test of Lore #6627) -> Neltharion; Parqual Fintallas (#6628) -> Ner'zhul.
+- When speaking with the matching NPC during the active quiz quest, a prominent answer panel, sound and chat hint show exactly which answer to choose. No automatic gossip selection.
+- Answers appear in the tracker, route card and quest book; the preceding book-fetching quests (#1154 and #1160) preview the upcoming answers and warn about incorrect choices.
+- Russian and English supported. Data verified against the WoW Forever NPC dialogue records.
+
 ## 3.56.5
 - Before leaving on a long quest errand that must be returned to a distant quest giver, a single timely ping reminds the player to check whether binding the Hearthstone at a convenient nearby inn would save the return journey.
 - Show the known quest turn-in NPC and current Hearthstone bind location (when available) in the detailed hint, in the quest route card and in the quest book.
