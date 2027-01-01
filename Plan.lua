@@ -1159,22 +1159,78 @@ local function filled(list)
     return type(list) == "table" and next(list) ~= nil
 end
 
--- Why a quest of the log is kept; nil when it is junk. Junk is all of: known to the
--- database, grey, not begun (no goal counted, not ready to hand in), standing alone (nothing
--- before it, nothing after it, nothing built on it), not a quest of a dungeon, not a quest
--- of the character's class or craft.
-function P.JunkWhy(id, level)
-    -- A quest of a dungeon or of one of its chains is in the addon's own data in full; any
-    -- other quest of the database only by its level and its kind (P.JunkData).
+-- Protect unknown objectives, important quests and valuable class-usable rewards.
+local function specialQuest(id, info)
+    if type(info) == "table" then
+        if info.isStory or info.isTask or info.isBounty or info.isAutoComplete or info.isScaling
+            or info.startEvent or (tonumber(info.campaignID) or 0) > 0
+            or (tonumber(info.suggestedGroup) or 0) > 1
+            or (tonumber(info.frequency) or 0) > 0 then
+            return (L"особое или групповое")
+        end
+        if info.questClassification ~= nil then
+            local normal = Enum and Enum.QuestClassification and Enum.QuestClassification.Normal or 7
+            if info.questClassification ~= normal then return (L"особое задание") end
+        end
+    end
+    if C_QuestLog then
+        for _, check in ipairs({"IsImportantQuest", "IsRepeatableQuest", "IsQuestTask", "IsWorldQuest"}) do
+            local fn = C_QuestLog[check]
+            if type(fn) == "function" then
+                local ok, yes = pcall(fn, id)
+                if ok and yes == true then return (L"особое или повторяемое") end
+            end
+        end
+    end
+    return nil
+end
+
+-- Green-or-better equipment usable by this character is not junk. A missing item
+-- cache means keep it. Live reward data may be unavailable: this is an extra
+-- safeguard, not proof that another quest has no good rewards.
+local function usefulReward(id)
+    for _, pair in ipairs({
+        {GetNumQuestLogRewards, GetQuestLogRewardInfo},
+        {GetNumQuestLogChoices, GetQuestLogChoiceInfo},
+    }) do
+        local count, detail = pair[1], pair[2]
+        if type(count) == "function" and type(detail) == "function" then
+            local ok, n = pcall(count, id)
+            if ok and type(n) == "number" and n > 0 then
+                for i = 1, math.min(n, 32) do
+                    local got, _, _, _, quality, usable, itemID = pcall(detail, i, id)
+                    if got and (tonumber(quality) or 0) >= 2 and usable ~= false then
+                        if not itemID or type(GetItemInfoInstant) ~= "function" then return true end
+                        local loaded, _, _, _, _, _, classID = pcall(GetItemInfoInstant, itemID)
+                        if not loaded or classID == nil or classID == 2 or classID == 4 then return true end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- Why a quest is PROTECTED; nil means it passes every junk check.
+function P.JunkWhy(id, level, info)
     local known = QuestDB and QuestDB.Get and field(id, "name")
     local junk = not known and P.JunkData and P.JunkData[id]
     if not known and not junk then return (L"нет в базе") end
     if not trivial(id, level) then return (L"не серое") end
-    if C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) then return (L"готово к сдаче") end
-    local goals = C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(id)
-    for _, goal in ipairs(type(goals) == "table" and goals or {}) do
+    local special = specialQuest(id, info)
+    if special then return special end
+    if C_QuestLog and C_QuestLog.IsComplete then
+        local ok, complete = pcall(C_QuestLog.IsComplete, id)
+        if ok and complete then return (L"готово к сдаче") end
+    end
+    local goals
+    if C_QuestLog and C_QuestLog.GetQuestObjectives then
+        local ok, result = pcall(C_QuestLog.GetQuestObjectives, id)
+        if ok then goals = result end
+    end
+    if type(goals) ~= "table" then return (L"цели не загружены") end
+    for _, goal in ipairs(goals) do
         if goal.finished or (tonumber(goal.numFulfilled) or 0) > 0 then return (L"начато") end
-        -- Where the client gives no numbers, the text "3/10" is read.
         local have = type(goal.text) == "string" and tonumber(goal.text:match("(%d+)%s*/%s*%d+"))
         if have and have > 0 then return (L"начато") end
     end
@@ -1182,17 +1238,19 @@ function P.JunkWhy(id, level)
         local kind = junk % 10
         if kind == 1 then return (L"цепочка") end
         if kind == 3 then return (L"классовое или профессии") end
-        return nil
+        if kind ~= 0 then return (L"неизвестный тип задания") end
+    else
+        if filled(field(id, "preQuestSingle")) or filled(field(id, "preQuestGroup")) then return (L"цепочка") end
+        local nextOne = field(id, "nextQuestInChain")
+        if type(nextOne) == "number" and nextOne > 0 then return (L"цепочка") end
+        if neededByOthers(id) then return (L"цепочка") end
+        local parent = field(id, "parentQuest")
+        if (type(parent) == "number" and parent > 0) or filled(field(id, "childQuests")) then return (L"цепочка") end
+        if ofDungeon(id) then return (L"задание подземелья") end
+        local class, skill = field(id, "requiredClasses"), field(id, "requiredSkill")
+        if (type(class) == "number" and class > 0) or filled(skill) then return (L"классовое или профессии") end
     end
-    if filled(field(id, "preQuestSingle")) or filled(field(id, "preQuestGroup")) then return (L"цепочка") end
-    local nextOne = field(id, "nextQuestInChain")
-    if type(nextOne) == "number" and nextOne > 0 then return (L"цепочка") end
-    if neededByOthers(id) then return (L"цепочка") end
-    local parent = field(id, "parentQuest")
-    if (type(parent) == "number" and parent > 0) or filled(field(id, "childQuests")) then return (L"цепочка") end
-    if ofDungeon(id) then return (L"задание подземелья") end
-    local class, skill = field(id, "requiredClasses"), field(id, "requiredSkill")
-    if (type(class) == "number" and class > 0) or filled(skill) then return (L"классовое или профессии") end
+    if usefulReward(id) then return (L"полезная награда") end
     return nil
 end
 
@@ -1205,7 +1263,7 @@ function P.JunkQuests()
         local okInfo, info = pcall(C_QuestLog.GetInfo, i)
         local id = okInfo and type(info) == "table" and not info.isHeader and info.questID
         if type(id) == "number" and id > 0 then
-            local okWhy, why = pcall(P.JunkWhy, id, tonumber(info.level))
+            local okWhy, why = pcall(P.JunkWhy, id, tonumber(info.level), info)
             if okWhy and why == nil then
                 local level = tonumber(info.level)
                 if not level or level <= 0 then level = tonumber(field(id, "questLevel")) or 0 end
@@ -1236,24 +1294,29 @@ end
 -- Abandon the quests given, as the button of the quest log does. Returns how many the
 -- game let go at once (the log answers a moment later; P.StillInLog tells what stayed).
 function P.AbandonQuests(list)
-    if #list > 0 then if P.Track then P.Track("JunkRemoved") end end
+    -- Rebuild eligibility on confirmation: no stale preview may delete a quest.
+    local latest, allowed = P.JunkQuests(), {}
+    for _, quest in ipairs(latest) do allowed[quest.id] = true end
     local sent = 0
     for _, quest in ipairs(list) do
-        local ok = pcall(function()
-            if C_QuestLog.SetSelectedQuest and C_QuestLog.SetAbandonQuest and C_QuestLog.AbandonQuest then
-                C_QuestLog.SetSelectedQuest(quest.id)
-                C_QuestLog.SetAbandonQuest()
-                C_QuestLog.AbandonQuest()
-            elseif SelectQuestLogEntry and SetAbandonQuest and AbandonQuest and GetQuestLogIndexByID then
-                SelectQuestLogEntry(GetQuestLogIndexByID(quest.id))
-                SetAbandonQuest()
-                AbandonQuest()
-            else
-                error("no way to abandon")
-            end
-        end)
-        if ok then sent = sent + 1 end
+        if allowed[quest.id] then
+            local ok = pcall(function()
+                if C_QuestLog.SetSelectedQuest and C_QuestLog.SetAbandonQuest and C_QuestLog.AbandonQuest then
+                    C_QuestLog.SetSelectedQuest(quest.id)
+                    C_QuestLog.SetAbandonQuest()
+                    C_QuestLog.AbandonQuest()
+                elseif SelectQuestLogEntry and SetAbandonQuest and AbandonQuest and GetQuestLogIndexByID then
+                    SelectQuestLogEntry(GetQuestLogIndexByID(quest.id))
+                    SetAbandonQuest()
+                    AbandonQuest()
+                else
+                    error("no way to abandon")
+                end
+            end)
+            if ok then sent = sent + 1 end
+        end
     end
+    if sent > 0 and P.Track then P.Track("JunkRemoved") end
     P.JunkChanged()
     return sent
 end
