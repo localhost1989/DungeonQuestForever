@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.56.3
+- City of Dalaran: on entering, Horde players are reminded to pick up «Обучение на работе» (Opportunistic Education) from Rexxie just to the right of the sewer entrance.
+- Once the quest is active, an on-screen ping and detailed chat hint point to The Founding of Dalaran: Silver Enclave, past the portal room, at the far bookshelf in the Atrium of Fortune.
+- When the book is collected, a brief reminder sends the player back to Rexxie before exiting. Notices only play once per quest phase per instance visit; Russian and English included.
+
 ## 3.56.2
 - City of Dalaran: Heart of Disruption (Horde and Alliance) now points to the sewer entrance before entering and shows the Shade of the Archmage (the final boss) on the dungeon floor plan once inside.
 - Discard an outdated world-map quest waypoint inside the instance instead of misleading players into looking for the Arcane Mote beside the entrance.
