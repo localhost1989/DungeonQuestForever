@@ -7,6 +7,10 @@ local _, P = ...
 -- LOCALE BEGIN
 local EN = {
     ["Другой континент"] = "Another continent",
+    ["Верхний этаж Аметистовой цитадели • Частица чар падает с Тени верховного мага"] = "Violet Citadel upper floor • Arcane Mote drops from the Shade of the Archmage",
+    ["Источник сбоя: Частица чар падает с последнего босса, Тени верховного мага. Поднимись к Аметистовой цитадели, поговори с настоящей Модерой на ступенях и пройди через её портал."] = "Heart of Disruption: Arcane Mote drops from the last boss, the Shade of the Archmage. Go to the Violet Citadel, speak with the real Archmage Modera on the steps and enter her portal.",
+    ["Вход в Даларан • Частица чар с последнего босса"] = "Dalaran entrance • Arcane Mote from the last boss",
+    ["Источник сбоя: доберись до входа в канализацию Даларана. Частица чар падает с последнего босса внутри."] = "Heart of Disruption: go to the Dalaran sewer entrance. Arcane Mote drops from the final boss inside.",
     ["Затонувший город"] = "The Drowned City",
     ["Затопленный город"] = "The Drowned City",
     ["вход под водой, к западу от Гром'гола"] = "the way in is under water, west of Grom'gol",
