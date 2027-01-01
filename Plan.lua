@@ -643,13 +643,19 @@ function P.HearthReturnAdvice(id, objective)
     if not far then return end
     local near = P.Distance(turnin)
     if not (type(near) == "number" and near <= 700) then return end
-    local who = atlas.PlaceName(turnin) or turnin.name or (L"тому, кто дал задание")
+    local ru = not GetLocale or GetLocale() == "ruRU"
+    local who = atlas.PlaceName(turnin) or turnin.name or (ru and "тому, кто дал задание" or "the quest giver")
     local old = GetBindLocation and GetBindLocation()
-    local location = type(old) == "string" and old ~= "" and (L"Сейчас привязан: " .. old .. ". ") or ""
+    local location = type(old) == "string" and old ~= ""
+        and ((ru and "Сейчас камень привязан: " or "Current hearthstone home: ") .. old .. ". ") or ""
     local name = P.Title(id) or "?"
-    return L"Дальний поход по «" .. name .. "»: после цели возвращаться к " .. who
-        .. ". " .. location
-        .. L"До отправления проверь камень возвращения. Если рядом с местом сдачи есть удобный трактирщик и новая привязка выгоднее — привяжись там. Иначе оставь прежнюю. Привязка возможна только у трактирщика."
+    if ru then
+        return "Дальняя поездка по «" .. name .. "»: после цели вернуться к " .. who
+            .. ". " .. location
+            .. "Перед отправлением проверь камень возвращения: если рядом с местом сдачи есть удобный трактирщик, можно привязаться у него. Иначе сохрани текущую привязку. Привязка возможна только у трактирщика."
+    end
+    return "Long round trip for '" .. name .. "': return to " .. who .. " after the objective. "
+        .. location .. "Before leaving, check your hearthstone. If an innkeeper near the turn-in makes returning easier, you can set your home there. Otherwise keep your current bind. Only an innkeeper can bind it."
 end
 
 -- What the quest asks for: live progress from the log, else the database text.
