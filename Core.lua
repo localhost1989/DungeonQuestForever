@@ -2128,7 +2128,19 @@ function C.Init(db)
         return not at or now - at > 1800
     end
     for i = #db.markers, 1, -1 do
-        if stale(db.markers[i].at) then table.remove(db.markers, i)
+        local m = db.markers[i]
+        -- A saved marker to Bashana as the START of Earthen Echo is invalid until
+        -- Elder Knowledge (the Relic Guardian drop) has actually been turned in.
+        -- Old addon builds could send a player straight to Bashana too early.
+        local premature = false
+        if m.questID == 98823 and m.kind == "start" and C_QuestLog then
+            local flag = C_QuestLog.IsQuestFlaggedCompleted
+            if type(flag) == "function" then
+                local ok, complete = pcall(flag, 95664)
+                premature = ok and not complete
+            end
+        end
+        if stale(m.at) or premature then table.remove(db.markers, i)
         elseif C.Localize then
             -- (A point kept on the continent's map from before 3.48.9: on its zone's map.)
             local m = db.markers[i]
