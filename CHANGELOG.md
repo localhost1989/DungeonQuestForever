@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.56.2
+- City of Dalaran: Heart of Disruption (Horde and Alliance) now points to the sewer entrance before entering and shows the Shade of the Archmage (the final boss) on the dungeon floor plan once inside.
+- Discard an outdated world-map quest waypoint inside the instance instead of misleading players into looking for the Arcane Mote beside the entrance.
+- Speak to Archmage Modera on the Violet Citadel steps to open the portal to the final boss. Loot the Arcane Mote and turn in the quest outside.
+
 ## 3.56.1
 - Excavation Site (Horde): correct prerequisites for Open the Maw and Earthen Echo, so players are not sent prematurely to Bashana Runetotem in Thunder Bluff.
 - Guide the Dragonmaw Rumors chain from Zaruk in Hammerfall to the Deathstalker Agent in the Wetlands; add the agent's missing coordinates.
