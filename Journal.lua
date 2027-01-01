@@ -4548,8 +4548,13 @@ end
 -- Tell the player BEFORE setting out on a lengthy return trip, while still
 -- close to the NPC they'll need to come back to. At most one reminder on a
 -- refresh, only once per quest ID per character; no automatic hearthstone bind.
+local lastHearthNotice = -1e9
 local function hearthTripBrief(rows, inside)
     if inside or not (db and P.HearthReturnAdvice and type(rows) == "table") then return end
+    -- Multiple active quests may have the same distant hand-in. Don't stack a
+    -- series of middle-screen warnings on top of each other on every refresh.
+    local now = GetTime and GetTime() or 0
+    if now - lastHearthNotice < 120 then return end
     db.hearthReturnWarned = type(db.hearthReturnWarned) == "table" and db.hearthReturnWarned or {}
     for _, row in ipairs(rows) do
         local id = row.step or row.id
@@ -4557,6 +4562,7 @@ local function hearthTripBrief(rows, inside)
             local ok, advice = pcall(P.HearthReturnAdvice, id, row.work)
             if ok and type(advice) == "string" and advice ~= "" then
                 db.hearthReturnWarned[id] = true
+                lastHearthNotice = now
                 say(advice)
                 local short = (not GetLocale or GetLocale() == "ruRU")
                     and "Далёкая дорога и возврат! Проверь привязку камня возвращения ПЕРЕД выходом."
