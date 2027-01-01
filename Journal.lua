@@ -1790,10 +1790,10 @@ local function drawNav(self, options)
         end
         -- The junk in the quest log, when there is any: a word that opens the list of it.
         local junk = not compact and not self:IsCollapsed() and P.JunkCount and P.JunkCount() or 0
-        if junk > 0 then
-            items[#items+1] = {text=L"Мусор: " .. junk, tip=L"Серые неначатые задания без цепочек. Щелчок покажет список и спросит, убрать ли их.",
-                icon="Interface\\Icons\\INV_Misc_Bag_10", link=function() if P.ShowJunk then P.ShowJunk() end end}
-        end
+        -- Always show the clean-up action, even at zero: it must not vanish
+        -- when the player has no current candidates.
+        items[#items+1] = {text=L"Мусор: " .. junk, tip=L"Серые неначатые задания без цепочек. Щелчок покажет список и спросит, убрать ли их.",
+            icon="Interface\\Icons\\INV_Misc_Bag_10", link=function() if P.ShowJunk then P.ShowJunk() end end}
         linkRow(self, items)
         return
     end
