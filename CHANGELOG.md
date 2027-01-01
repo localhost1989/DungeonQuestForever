@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.56.1
+- Excavation Site (Horde): correct prerequisites for Open the Maw and Earthen Echo, so players are not sent prematurely to Bashana Runetotem in Thunder Bluff.
+- Guide the Dragonmaw Rumors chain from Zaruk in Hammerfall to the Deathstalker Agent in the Wetlands; add the agent's missing coordinates.
+- Discard an invalid saved waypoint toward Bashana from earlier addon versions when Elder Knowledge is not complete.
+
 ## 3.56.0
 - Loot roll window: a time bar as on the game's own frame; what your class cannot wear is red (its icon, name and "Not for you"); each player's choice and number as the game tells them, from the roll history (matched by the item, also when the names are kept secret in an instance) and from the loot chat; a roll leaves the window some 25 seconds after you chose and it ended. The game's own roll frames no longer show alongside it.
 - Bosses count as killed when they die out of your target: by their health on the target, focus, boss frames and name bars, and at the end of a fight by the name bars and your group's targets.
