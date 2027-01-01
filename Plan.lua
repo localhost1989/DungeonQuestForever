@@ -306,7 +306,8 @@ function P.Title(id)
 end
 
 -- Prison Break In and Key to the City can be picked up together.
-local overrides = { [962]={}, [544]={}, [93680]={}, [545]={544,93680} }
+-- Forever Excavation Site: Dragonmaw Rumors from Zaruk is required before Open the Maw.
+local overrides = { [962]={}, [544]={}, [93680]={}, [545]={544,93680}, [95682]={95663} }
 
 local function missing(id, path)
     if done(id) or active(id) then return id end
