@@ -4545,6 +4545,33 @@ local function dalaranBookBrief(d, inside)
     if PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.MAP_PING or 3175) end
 end
 
+-- Tell the player BEFORE setting out on a lengthy return trip, while still
+-- close to the NPC they'll need to come back to. At most one reminder on a
+-- refresh, only once per quest ID per character; no automatic hearthstone bind.
+local function hearthTripBrief(rows, inside)
+    if inside or not (db and P.HearthReturnAdvice and type(rows) == "table") then return end
+    db.hearthReturnWarned = type(db.hearthReturnWarned) == "table" and db.hearthReturnWarned or {}
+    for _, row in ipairs(rows) do
+        local id = row.step or row.id
+        if id and row.work and not db.hearthReturnWarned[id] then
+            local ok, advice = pcall(P.HearthReturnAdvice, id, row.work)
+            if ok and type(advice) == "string" and advice ~= "" then
+                db.hearthReturnWarned[id] = true
+                say(advice)
+                local short = (not GetLocale or GetLocale() == "ruRU")
+                    and "Далёкая дорога и возврат! Проверь привязку камня возвращения ПЕРЕД выходом."
+                    or "Long quest round trip! Check your hearthstone binding BEFORE leaving."
+                if RaidNotice_AddMessage and RaidWarningFrame then
+                    pcall(RaidNotice_AddMessage, RaidWarningFrame, short,
+                        ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or {r=1, g=.82, b=.3})
+                end
+                if PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.MAP_PING or 3175) end
+                return
+            end
+        end
+    end
+end
+
 local unfoldRestored
 function P.Refresh()
     if not db or not atlas.char then return end
@@ -4587,6 +4614,7 @@ function P.Refresh()
         -- At the entrance and when the quest is picked up, explain where the
         -- easy-to-miss book actually is. Never repeat it on ordinary refreshes.
         dalaranBookBrief(selected, inDungeon)
+        hearthTripBrief(result.rows, inDungeon)
         -- Been inside: kept, so that "go in" is not said after the run.
         if inDungeon then
             db.ranAt = type(db.ranAt) == "table" and db.ranAt or {}
