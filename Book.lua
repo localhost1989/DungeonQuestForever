@@ -565,6 +565,13 @@ local function questPage(id, row, item)
     local to = P.Where and P.Where(id, "ends")
     lines[#lines+1] = INK .. L"Начало: " .. (from or (atlas.StartsInside and atlas.StartsInside(id) and (L"внутри подземелья") or (L"место неизвестно"))) .. "|r"
     lines[#lines+1] = INK .. L"Сдать: " .. (to or (atlas.EndsInside and atlas.EndsInside(id) and (L"внутри подземелья") or (L"место неизвестно"))) .. "|r"
+    -- A quest in an unfinished chain may be a cross-zone errand whose turn-in
+    -- is back where the player stands. Show the return plan before departure.
+    local advice = P.HearthReturnAdvice and P.HearthReturnAdvice(id, row.work)
+    if advice then
+        head(L"Перед дальней дорогой")
+        lines[#lines+1] = "|cffffd34d" .. advice .. "|r"
+    end
     if steps then
         head(L"Цепочка • шаг " .. stepIndex .. L" из " .. #steps)
         for i, step in ipairs(steps) do
