@@ -19,6 +19,7 @@ Data.lua
 Core.lua
 Analytics.lua
 Plan.lua
+Quiz.lua
 Tracker.xml
 Secrets.lua
 Journal.lua
