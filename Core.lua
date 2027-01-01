@@ -2406,6 +2406,11 @@ local function source(kind, id)
     place[kind == "npc" and "npcID" or "objectID"] = id
     local inside
     place.mapID, place.x, place.y, inside = spot(db.Get(id, "spawns"))
+    -- Forever: Deathstalker Agent by the Excavation Site entrance; the bundled
+    -- NPC database lacks spawns, so routes otherwise have no usable coordinates.
+    if kind == "npc" and id == 13155 and not place.mapID then
+        place.mapID, place.x, place.y = 1437, 51.5, 59.3 -- Wetlands, above the cave
+    end
     place.inside = inside and not place.mapID or nil
     return place
 end
