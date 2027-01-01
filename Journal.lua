@@ -872,6 +872,8 @@ local function openRoute(entry, noCard)
             if entry.share and entry.state == "missing" and entry.step == entry.id then
                 lines[#lines+1] = L"Заданием может поделиться участник группы."
             end
+            local hearth = P.HearthReturnAdvice and P.HearthReturnAdvice(step, entry.work)
+            if hearth then lines[#lines+1] = "|cffffd34d" .. hearth .. "|r" end
             crossing(lines, place, place and atlas.PlaceName(place))
             -- The map opens where the arrow leads now: the tower first, the place after.
             showCard({title=P.Title(step), lines=lines, actions=cardActions(atlas.Target and atlas.Target() or place, step, function() draw() end)})
