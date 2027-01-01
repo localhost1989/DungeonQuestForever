@@ -609,9 +609,6 @@ end
 local function draw()
     if not (book and book:IsShown()) then return end
     local result = build()
-    if book.junkButton then
-        book.junkButton:SetText(L"Мусор: " .. (P.JunkCount and P.JunkCount() or 0))
-    end
     local view = {items=items}
     book.view = view
     -- The head of the left page.
@@ -883,25 +880,6 @@ local function create()
         close:SetPoint("TOPRIGHT", 2, 2)
     end
     book = frame
-    -- Prominent quest-log clean-up entry, available in either tracker display mode.
-    -- Clicking only opens the review card; abandonment requires a second explicit click.
-    local junkButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    frame.junkButton = junkButton
-    junkButton:SetSize(108, 22)
-    junkButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -64, -3)
-    junkButton:SetScript("OnClick", function()
-        if P.ShowJunk then P.ShowJunk() end
-    end)
-    junkButton:SetScript("OnEnter", function(self)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(L"Убрать мусорные задания", 1, .82, .35)
-        GameTooltip:AddLine(L"Серые неначатые задания без цепочек. Щелчок покажет список и спросит, убрать ли их.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    junkButton:SetScript("OnLeave", function()
-        if GameTooltip then GameTooltip:Hide() end
-    end)
     local bug = P.BugButton(frame)
     bug:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -35, -3)
     frame:SetSize(W, H)
