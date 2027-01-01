@@ -6,7 +6,7 @@ local atlas = P.Core
 -- Classic/Forever cross-checks:
 -- https://warcraft.wiki.gg/wiki/Test_of_Lore_(3)
 -- https://warcraft.wiki.gg/wiki/Test_of_Lore_(6)
--- https://aowow.trinitycore.info/sit?npc=4489
+-- https://db.icy-veins.com/wow-forever/npcs/4489
 -- https://db.icy-veins.com/wow-forever/npcs/4488
 -- Add only answers verified for the matching dialogue. Don't guess an option.
 local ANSWERS = {
@@ -46,11 +46,14 @@ function P.QuizPreview(id)
     if not nextID then return end
     local what, name = answer(nextID)
     if russian then
-        return "После сдачи книги " .. name .. " задаст вопрос. Ответ: " .. what
-            .. ". Ошибка у Брауга может телепортировать тебя далеко!"
+        local warning = id == 1154 and " Неверный ответ у Брауга телепортирует далеко!"
+            or " У Парквела неверный ответ даёт временное наказание."
+        return "После сдачи книги " .. name .. " задаст вопрос. Ответ: " .. what .. "." .. warning
     end
+    local warning = id == 1154 and " A wrong answer to Braug teleports you away!"
+        or " A wrong answer to Parqual imposes a temporary debuff."
     return "After returning the book, " .. name .. " asks a quiz question. Answer: "
-        .. what .. ". A wrong answer to Braug may teleport you away!"
+        .. what .. "." .. warning
 end
 
 -- Find the actual gossip NPC, never infer the identity from an unrelated quest.
