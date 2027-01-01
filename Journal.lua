@@ -872,6 +872,8 @@ local function openRoute(entry, noCard)
             if entry.share and entry.state == "missing" and entry.step == entry.id then
                 lines[#lines+1] = L"Заданием может поделиться участник группы."
             end
+            local hearth = P.HearthReturnAdvice and P.HearthReturnAdvice(step, entry.work)
+            if hearth then lines[#lines+1] = "|cffffd34d" .. hearth .. "|r" end
             crossing(lines, place, place and atlas.PlaceName(place))
             -- The map opens where the arrow leads now: the tower first, the place after.
             showCard({title=P.Title(step), lines=lines, actions=cardActions(atlas.Target and atlas.Target() or place, step, function() draw() end)})
@@ -4543,6 +4545,39 @@ local function dalaranBookBrief(d, inside)
     if PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.MAP_PING or 3175) end
 end
 
+-- Tell the player BEFORE setting out on a lengthy return trip, while still
+-- close to the NPC they'll need to come back to. At most one reminder on a
+-- refresh, only once per quest ID per character; no automatic hearthstone bind.
+local lastHearthNotice = -1e9
+local function hearthTripBrief(rows, inside)
+    if inside or not (db and P.HearthReturnAdvice and type(rows) == "table") then return end
+    -- Multiple active quests may have the same distant hand-in. Don't stack a
+    -- series of middle-screen warnings on top of each other on every refresh.
+    local now = GetTime and GetTime() or 0
+    if now - lastHearthNotice < 120 then return end
+    db.hearthReturnWarned = type(db.hearthReturnWarned) == "table" and db.hearthReturnWarned or {}
+    for _, row in ipairs(rows) do
+        local id = row.step or row.id
+        if id and row.work and not db.hearthReturnWarned[id] then
+            local ok, advice = pcall(P.HearthReturnAdvice, id, row.work)
+            if ok and type(advice) == "string" and advice ~= "" then
+                db.hearthReturnWarned[id] = true
+                lastHearthNotice = now
+                say(advice)
+                local short = (not GetLocale or GetLocale() == "ruRU")
+                    and "Далёкая дорога и возврат! Проверь привязку камня возвращения ПЕРЕД выходом."
+                    or "Long quest round trip! Check your hearthstone binding BEFORE leaving."
+                if RaidNotice_AddMessage and RaidWarningFrame then
+                    pcall(RaidNotice_AddMessage, RaidWarningFrame, short,
+                        ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or {r=1, g=.82, b=.3})
+                end
+                if PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.MAP_PING or 3175) end
+                return
+            end
+        end
+    end
+end
+
 local unfoldRestored
 function P.Refresh()
     if not db or not atlas.char then return end
@@ -4585,6 +4620,7 @@ function P.Refresh()
         -- At the entrance and when the quest is picked up, explain where the
         -- easy-to-miss book actually is. Never repeat it on ordinary refreshes.
         dalaranBookBrief(selected, inDungeon)
+        hearthTripBrief(result.rows, inDungeon)
         -- Been inside: kept, so that "go in" is not said after the run.
         if inDungeon then
             db.ranAt = type(db.ranAt) == "table" and db.ranAt or {}

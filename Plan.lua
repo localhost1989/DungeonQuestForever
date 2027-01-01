@@ -614,6 +614,50 @@ function P.Where(id, which)
     return name, name, place
 end
 
+-- A long out-and-back errand is easiest to miss before setting off. Suggest a
+-- hearthstone bind while the player is STILL NEAR THE TURN-IN NPC, never after
+-- they've already crossed the continent. This is advice, not an automatic bind:
+-- only talking to an innkeeper can change a character's hearthstone home.
+--
+-- Use a grounded quest objective and known return location. Unknown locations,
+-- dungeon objectives and short detours do not qualify. Bind locations can't be
+-- mapped reliably from GetBindLocation() to a world position on this client,
+-- so we show it for the player's decision instead of asserting it's good/bad.
+function P.HearthReturnAdvice(id, objective)
+    if not (id and objective and objective.mapID and objective.x and objective.y
+        and active(id) and P.Distance and atlas.Span) then return end
+    if C_QuestLog and C_QuestLog.IsComplete then
+        local ok, finished = pcall(C_QuestLog.IsComplete, id)
+        if ok and finished then return end
+    end
+    local _, _, turnin = P.Where(id, "ends")
+    if not (turnin and turnin.mapID and turnin.x and turnin.y) then return end
+    local ok, gap = pcall(atlas.Span, objective, turnin)
+    local far = ok and type(gap) == "number" and gap >= 1200
+    if not far then
+        -- A different continent has no span; the trip is long by definition.
+        local ca = atlas.ContinentOf and atlas.ContinentOf(objective.mapID)
+        local cb = atlas.ContinentOf and atlas.ContinentOf(turnin.mapID)
+        far = ca and cb and ca ~= cb or false
+    end
+    if not far then return end
+    local near = P.Distance(turnin)
+    if not (type(near) == "number" and near <= 700) then return end
+    local ru = not GetLocale or GetLocale() == "ruRU"
+    local who = atlas.PlaceName(turnin) or turnin.name or (ru and "тому, кто дал задание" or "the quest giver")
+    local old = GetBindLocation and GetBindLocation()
+    local location = type(old) == "string" and old ~= ""
+        and ((ru and "Сейчас камень привязан: " or "Current hearthstone home: ") .. old .. ". ") or ""
+    local name = P.Title(id) or "?"
+    if ru then
+        return "Дальняя поездка по «" .. name .. "»: после цели вернуться к " .. who
+            .. ". " .. location
+            .. "Перед отправлением проверь камень возвращения: если рядом с местом сдачи есть удобный трактирщик, можно привязаться у него. Иначе сохрани текущую привязку. Привязка возможна только у трактирщика."
+    end
+    return "Long round trip for '" .. name .. "': return to " .. who .. " after the objective. "
+        .. location .. "Before leaving, check your hearthstone. If an innkeeper near the turn-in makes returning easier, you can set your home there. Otherwise keep your current bind. Only an innkeeper can bind it."
+end
+
 -- What the quest asks for: live progress from the log, else the database text.
 function P.Objectives(id)
     local lines = {}
