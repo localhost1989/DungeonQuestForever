@@ -306,7 +306,8 @@ function P.Title(id)
 end
 
 -- Prison Break In and Key to the City can be picked up together.
-local overrides = { [962]={}, [544]={}, [93680]={}, [545]={544,93680} }
+-- Forever Excavation Site: Dragonmaw Rumors unlocks Open the Maw; Elder Knowledge\n-- (started by the final boss's relic) unlocks Earthen Echo from Bashana Runetotem.\n-- Without the second prerequisite, the addon can wrongly lead to Bashana first.
+local overrides = { [962]={}, [544]={}, [93680]={}, [545]={544,93680}, [95682]={95663}, [98823]={95664} }
 
 local function missing(id, path)
     if done(id) or active(id) then return id end

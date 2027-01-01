@@ -2128,7 +2128,19 @@ function C.Init(db)
         return not at or now - at > 1800
     end
     for i = #db.markers, 1, -1 do
-        if stale(db.markers[i].at) then table.remove(db.markers, i)
+        local m = db.markers[i]
+        -- A saved marker to Bashana as the START of Earthen Echo is invalid until
+        -- Elder Knowledge (the Relic Guardian drop) has actually been turned in.
+        -- Old addon builds could send a player straight to Bashana too early.
+        local premature = false
+        if m.questID == 98823 and m.kind == "start" and C_QuestLog then
+            local flag = C_QuestLog.IsQuestFlaggedCompleted
+            if type(flag) == "function" then
+                local ok, complete = pcall(flag, 95664)
+                premature = ok and not complete
+            end
+        end
+        if stale(m.at) or premature then table.remove(db.markers, i)
         elseif C.Localize then
             -- (A point kept on the continent's map from before 3.48.9: on its zone's map.)
             local m = db.markers[i]
@@ -2406,6 +2418,11 @@ local function source(kind, id)
     place[kind == "npc" and "npcID" or "objectID"] = id
     local inside
     place.mapID, place.x, place.y, inside = spot(db.Get(id, "spawns"))
+    -- Forever: Deathstalker Agent by the Excavation Site entrance; the bundled
+    -- NPC database lacks spawns, so routes otherwise have no usable coordinates.
+    if kind == "npc" and id == 13155 and not place.mapID then
+        place.mapID, place.x, place.y = 1437, 51.5, 59.3 -- Wetlands, above the cave
+    end
     place.inside = inside and not place.mapID or nil
     return place
 end
