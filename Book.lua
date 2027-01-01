@@ -456,6 +456,15 @@ local function stepState(id, index, now)
     return index == now and "take" or "lock"
 end
 
+-- The chain heading always opens its CURRENT actionable step, never the final
+-- quest of the series. Several "Test of Lore" quests have identical names.
+local function currentChainStep(item)
+    if not (item and item.kind == "quest" and item.steps and #item.steps > 1) then return item end
+    local at = math.max(1, math.min(#item.steps, item.now or 1))
+    local id = item.steps[at]
+    return {kind="step", id=id, index=at, of=item.row, state=stepState(id, at, at), autoCurrent=true}
+end
+
 -- What stands on the left page, top to bottom.
 local function build()
     items = {}
@@ -481,7 +490,13 @@ local function build()
     local result = P.Build(dungeon)
     for _, row in ipairs(result.rows) do
         local steps, now = chainOf(row.id)
-        items[#items+1] = {kind="quest", row=row, state=stateOf(row), steps=steps, now=now, height=40}
+        local state = stateOf(row)
+        -- A chain already in progress should never look locked just because its
+        -- final quest is not yet obtainable.
+        if steps and row.state ~= "done" and not row.levelLocked and not row.unknown then
+            state = stepState(steps[now], now, now)
+        end
+        items[#items+1] = {kind="quest", row=row, state=state, steps=steps, now=now, height=40}
         if steps and openChain[row.id] then
             for i, id in ipairs(steps) do
                 items[#items+1] = {kind="step", id=id, index=i, of=row, state=stepState(id, i, now), height=20}
@@ -518,6 +533,21 @@ local function questPage(id, row, item)
     local state = item and item.state or stateOf(row)
     local lines = {}
     local function head(text) lines[#lines+1] = "\n" .. RUST .. text .. "|r" end
+    local steps, now = chainOf(row.id)
+    local stepIndex
+    if steps then
+        for i, step in ipairs(steps) do if step == id then stepIndex = i break end end
+        stepIndex = stepIndex or now
+        -- Count actual turned-in quests, not a guessed (current index - 1).
+        -- Skipped and mutually exclusive steps need not be consecutive.
+        local completed = 0
+        for _, step in ipairs(steps) do
+            if C_QuestLog.IsQuestFlaggedCompleted(step) then completed = completed + 1 end
+        end
+        local stage = completed == #steps and L" • цепочка завершена"
+            or (stepIndex == now and L" • СЕЙЧАС шаг " or L" • выбран шаг ") .. stepIndex .. "/" .. #steps
+        lines[#lines+1] = RUST .. L"Прогресс цепочки: " .. completed .. "/" .. #steps .. stage .. "|r"
+    end
     local status = WORD[state]
     if state == "lock" then
         if row.levelLocked then status = status .. ": " .. (row.note or (L"мал уровень"))
@@ -535,11 +565,8 @@ local function questPage(id, row, item)
     local to = P.Where and P.Where(id, "ends")
     lines[#lines+1] = INK .. L"Начало: " .. (from or (atlas.StartsInside and atlas.StartsInside(id) and (L"внутри подземелья") or (L"место неизвестно"))) .. "|r"
     lines[#lines+1] = INK .. L"Сдать: " .. (to or (atlas.EndsInside and atlas.EndsInside(id) and (L"внутри подземелья") or (L"место неизвестно"))) .. "|r"
-    local steps, now = chainOf(row.id)
     if steps then
-        local at = now
-        for i, step in ipairs(steps) do if step == id then at = i end end
-        head(L"Цепочка • шаг " .. at .. L" из " .. #steps)
+        head(L"Цепочка • шаг " .. stepIndex .. L" из " .. #steps)
         for i, step in ipairs(steps) do
             local name = P.Title(step) or ("#" .. step)
             local s = stepState(step, i, now)
@@ -554,7 +581,9 @@ local function questPage(id, row, item)
     local meta = {}
     if info.level and info.level > 0 then meta[#meta+1] = L"Уровень: " .. info.level end
     if info.required and info.required > 0 then meta[#meta+1] = L"Требуется уровень " .. info.required end
-    return {title=P.Title(id) or ("#" .. id), meta=table.concat(meta, "   "), status=status, state=state, body=table.concat(lines, "\n"), row=row, id=id, reward=reward}
+    if steps then table.insert(meta, 1, L"Шаг " .. stepIndex .. L" из " .. #steps) end
+    return {title=P.Title(id) or ("#" .. id), meta=table.concat(meta, "   "), status=status, state=state, body=table.concat(lines, "\n"), row=row, id=id, reward=reward,
+        chainNow=now, chainStep=stepIndex}
 end
 
 -- The drop of a boss, each thing weighed, the best first: the best of a slot, then what
@@ -606,9 +635,55 @@ local function bossPage(stop)
         state=stop.dead and "dead" or "boss", body=table.concat(lines, "\n"), stop=stop}
 end
 
+-- The quest book remains open while the character accepts and turns in quests.
+-- Refreshing data must rebind the selected row, not keep the now-stale copy.
+-- An auto-selected chain follows the new current step; manual history stays put.
+local function syncPicked()
+    if not picked or mode ~= "quests" then return end
+    local old = picked
+    for _, item in ipairs(items) do
+        if item.kind == "quest"
+            and ((old.kind == "quest" and old.row.id == item.row.id)
+                or (old.kind == "step" and old.of.id == item.row.id)) then
+            if old.kind == "quest" then
+                picked = item
+            elseif old.autoCurrent then
+                picked = currentChainStep(item)
+            else
+                local found
+                for i, id in ipairs(item.steps or {}) do
+                    if id == old.id then
+                        picked = {kind="step", id=id, index=i, of=item.row, state=stepState(id, i, item.now)}
+                        found = true
+                        break
+                    end
+                end
+                if not found then picked = currentChainStep(item) end
+            end
+            return
+        elseif item.kind == "boss" and old.kind == "boss" and item.stop.name == old.stop.name then
+            picked = item
+            return
+        end
+    end
+    picked = nil
+end
+
+-- Adjust the left page so the selected stage is visible, including long chains.
+local function focusChainStep(chainID, stepID)
+    build()
+    for i, item in ipairs(items) do
+        if item.kind == "step" and item.of.id == chainID and item.id == stepID then
+            offset = math.max(0, i - math.min((item.index or 1) + 2, 10))
+            return
+        end
+    end
+end
+
 local function draw()
     if not (book and book:IsShown()) then return end
     local result = build()
+    syncPicked()
     local view = {items=items}
     book.view = view
     -- The head of the left page.
@@ -726,7 +801,9 @@ local function draw()
         book.statusSign:SetTexture(SIGN[page.state] or SIGN.take)
         book.statusPlate:Show()
         book.body:SetText(page.body)
-        book.go:SetShown(page.row ~= nil and page.state ~= "done")
+        book.go.label:SetText(page.chainNow and page.chainStep ~= page.chainNow
+            and (L"Путь к шагу " .. page.chainNow) or (L"Показать путь"))
+        book.go:SetShown(page.row ~= nil and page.state ~= "done" and not page.row.levelLocked)
     else
         book.title:SetText(mode == "dungeons" and (L"Выбери подземелье") or name)
         book.info:SetText("")
@@ -981,13 +1058,21 @@ local function create()
         -- says so when pointed at.)
         row:SetScript("OnEnter", function(self)
             local it = self.item
-            if not (it and it.kind == "dungeon" and GameTooltip) then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(atlas.DungeonName(it.d), 1, .82, .35)
-            GameTooltip:AddLine(L"Щелчок — задания этого подземелья.", 1, 1, 1, true)
-            GameTooltip:AddLine(it.marked and (L"ПКМ — вернуть в работу.")
-                or (L"ПКМ — отметить пройденным, если больше туда не пойдёшь: оно уйдёт из списка. Кнопка «Показать пройденные» вернёт его."), 1, 1, 1, true)
-            GameTooltip:Show()
+            if not (it and GameTooltip) then return end
+            if it.kind == "quest" and it.steps then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(P.Title(it.row.id) or "?", 1, .82, .35)
+                GameTooltip:AddLine(L"Цепочка: сейчас шаг " .. (it.now or 1) .. "/" .. #it.steps, 1, 1, 1)
+                GameTooltip:AddLine(L"ЛКМ — текущий шаг и его прогресс. ПКМ — раскрыть или свернуть цепочку.", .85, .85, .85, true)
+                GameTooltip:Show()
+            elseif it.kind == "dungeon" then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(atlas.DungeonName(it.d), 1, .82, .35)
+                GameTooltip:AddLine(L"Щелчок — задания этого подземелья.", 1, 1, 1, true)
+                GameTooltip:AddLine(it.marked and (L"ПКМ — вернуть в работу.")
+                    or (L"ПКМ — отметить пройденным, если больше туда не пойдёшь: оно уйдёт из списка. Кнопка «Показать пройденные» вернёт его."), 1, 1, 1, true)
+                GameTooltip:Show()
+            end
         end)
         row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         row.plate = row:CreateTexture(nil, "BACKGROUND")
@@ -1033,8 +1118,17 @@ local function create()
                 if P.Refresh then P.Refresh() end
             elseif item.kind == "quest" then
                 P.Track("QuestRead")
-                picked = item
-                if item.steps then openChain[item.row.id] = not openChain[item.row.id] or nil end
+                if item.steps and mouse == "RightButton" then
+                    openChain[item.row.id] = not openChain[item.row.id] or nil
+                elseif item.steps then
+                    -- The quest heading opens the next actionable chain stage, not
+                    -- the terminal quest (many stages have identical names).
+                    openChain[item.row.id] = true
+                    picked, lootAt = currentChainStep(item), 0
+                    focusChainStep(item.row.id, picked.id)
+                else
+                    picked, lootAt = item, 0
+                end
             elseif item.kind ~= "label" then
                 if item.kind == "boss" then P.Track("BossRead") end
                 picked, lootAt = item, 0
@@ -1298,7 +1392,11 @@ function P.OpenBook(d, questID)
     if questID then
         for _, item in ipairs(items) do
             if item.kind == "quest" and (item.row.id == questID or item.row.step == questID) then
-                picked = item
+                picked = currentChainStep(item)
+                if item.steps then
+                    openChain[item.row.id] = true
+                    focusChainStep(item.row.id, picked.id)
+                end
                 P.Track("QuestRead")
                 break
             end
