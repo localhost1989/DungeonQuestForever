@@ -802,7 +802,7 @@ local function draw()
         book.statusPlate:Show()
         book.body:SetText(page.body)
         book.go.label:SetText(page.chainNow and page.chainStep ~= page.chainNow
-            and (L"Путь к текущему шагу") or (L"Показать путь"))
+            and (L"Путь к шагу " .. page.chainNow) or (L"Показать путь"))
         book.go:SetShown(page.row ~= nil and page.state ~= "done" and not page.row.levelLocked)
     else
         book.title:SetText(mode == "dungeons" and (L"Выбери подземелье") or name)
