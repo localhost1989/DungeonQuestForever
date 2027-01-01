@@ -868,7 +868,8 @@ local dalaranSteps = {
     [96986] = {order=1, boss=1, hint=L"Клоака • победи Атрексиса"},
     [96987] = {order=2, hint=L"Поднимись в город. Святилище Альянса, за ним зал порталов, дальняя стена библиотеки."},
     [96988] = {order=3, hint=L"Собери шесть треснувших сердечников с часовых."},
-    [96984] = {order=4, boss=8, hint=L"Верхний этаж • тень верховного мага"},
+    [96984] = {order=4, boss=8, hint=L"Верхний этаж Аметистовой цитадели • Частица чар падает с Тени верховного мага"},
+    [92458] = {order=4, boss=8, hint=L"Верхний этаж Аметистовой цитадели • Частица чар падает с Тени верховного мага"},
 }
 
 function P.InDungeon(d)
@@ -925,6 +926,40 @@ function P.Route(d,row, automatic, quiet)
     if row.unknown then return row.note .. " • " .. P.Title(row.id) end
     local title = P.Title(id)
     local finishing = active(id) and (C_QuestLog.IsComplete(id) or talkOnly(id))
+    -- Both factions' Heart of Disruption quests ask for Arcane Mote from the LAST
+    -- BOSS in City of Dalaran. Client quest POIs can instead point to the Modera
+    -- image at the sewer entrance (the turn-in), making the outdoor arrow wrong.
+    -- Only route to the sewer door BEFORE entering; INSIDE show the last-boss
+    -- floor plan and never invent an in-instance world-map waypoint.
+    if d and d.key == "DALARAN" and (id == 96984 or id == 92458)
+        and active(id) and not finishing then
+        local inside = P.InDungeon(d)
+        if inside then
+            -- Purge a previously saved POI for this quest, not an unrelated manual target.
+            local target = atlas.Target and atlas.Target()
+            if target and target.questID == id then
+                if P.char and P.char.goal and P.char.goal.id == id then P.char.goal = nil end
+                if atlas.RemoveMarker then atlas.RemoveMarker(target) end
+            end
+            if not automatic and atlas.ShowDungeonMap then
+                atlas.ShowDungeonMap(d, 8)
+            end
+            return (L"Источник сбоя: Частица чар падает с последнего босса, Тени верховного мага. Поднимись к Аметистовой цитадели, поговори с настоящей Модерой на ступенях и пройди через её портал."), "floor"
+        end
+        local entrance = door(d, id)
+        if entrance and entrance.mapID and entrance.x and entrance.y then
+            local titleAtDoor = (L"Вход в Даларан • Частица чар с последнего босса")
+            if automatic or not P.Mark then
+                atlas.AddMarker(entrance, titleAtDoor, "entrance", id)
+            else
+                P.Mark(entrance, titleAtDoor, "entrance", id)
+            end
+            if not automatic and not quiet then atlas.OpenMapAt(entrance.mapID) end
+            return titleAtDoor .. " — " .. atlas.ZoneName(entrance.mapID)
+                .. (" (%.1f, %.1f)"):format(entrance.x, entrance.y), true, entrance
+        end
+        return (L"Источник сбоя: доберись до входа в канализацию Даларана. Частица чар падает с последнего босса внутри."), "journal"
+    end
     -- Inside, a quest done by a word outside is said, not pointed at.
     if finishing and not C_QuestLog.IsComplete(id) and P.InDungeon(d) then
         if automatic then return end
