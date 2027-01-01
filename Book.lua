@@ -456,6 +456,15 @@ local function stepState(id, index, now)
     return index == now and "take" or "lock"
 end
 
+-- The chain heading always opens its CURRENT actionable step, never the final
+-- quest of the series. Several "Test of Lore" quests have identical names.
+local function currentChainStep(item)
+    if not (item and item.kind == "quest" and item.steps and #item.steps > 1) then return item end
+    local at = math.max(1, math.min(#item.steps, item.now or 1))
+    local id = item.steps[at]
+    return {kind="step", id=id, index=at, of=item.row, state=stepState(id, at, at), autoCurrent=true}
+end
+
 -- What stands on the left page, top to bottom.
 local function build()
     items = {}
@@ -481,7 +490,11 @@ local function build()
     local result = P.Build(dungeon)
     for _, row in ipairs(result.rows) do
         local steps, now = chainOf(row.id)
-        items[#items+1] = {kind="quest", row=row, state=stateOf(row), steps=steps, now=now, height=40}
+        local state = stateOf(row)
+        -- A chain already in progress should never look locked just because its
+        -- final quest is not yet obtainable.
+        if steps and not row.levelLocked and not row.unknown then state = stepState(steps[now], now, now) end
+        items[#items+1] = {kind="quest", row=row, state=state, steps=steps, now=now, height=40}
         if steps and openChain[row.id] then
             for i, id in ipairs(steps) do
                 items[#items+1] = {kind="step", id=id, index=i, of=row, state=stepState(id, i, now), height=20}
@@ -518,6 +531,17 @@ local function questPage(id, row, item)
     local state = item and item.state or stateOf(row)
     local lines = {}
     local function head(text) lines[#lines+1] = "\n" .. RUST .. text .. "|r" end
+    local steps, now = chainOf(row.id)
+    local stepIndex
+    if steps then
+        for i, step in ipairs(steps) do if step == id then stepIndex = i break end end
+        stepIndex = stepIndex or now
+        -- An unmissable reminder which task is current, even when all steps
+        -- have the same localized quest title.
+        lines[#lines+1] = RUST .. L"Прогресс цепочки: " .. math.max(0, now - 1)
+            .. "/" .. #steps .. (stepIndex == now and (L" • СЕЙЧАС шаг ") or (L" • выбран шаг "))
+            .. stepIndex .. "/" .. #steps .. "|r"
+    end
     local status = WORD[state]
     if state == "lock" then
         if row.levelLocked then status = status .. ": " .. (row.note or (L"мал уровень"))
@@ -535,11 +559,8 @@ local function questPage(id, row, item)
     local to = P.Where and P.Where(id, "ends")
     lines[#lines+1] = INK .. L"Начало: " .. (from or (atlas.StartsInside and atlas.StartsInside(id) and (L"внутри подземелья") or (L"место неизвестно"))) .. "|r"
     lines[#lines+1] = INK .. L"Сдать: " .. (to or (atlas.EndsInside and atlas.EndsInside(id) and (L"внутри подземелья") or (L"место неизвестно"))) .. "|r"
-    local steps, now = chainOf(row.id)
     if steps then
-        local at = now
-        for i, step in ipairs(steps) do if step == id then at = i end end
-        head(L"Цепочка • шаг " .. at .. L" из " .. #steps)
+        head(L"Цепочка • шаг " .. stepIndex .. L" из " .. #steps)
         for i, step in ipairs(steps) do
             local name = P.Title(step) or ("#" .. step)
             local s = stepState(step, i, now)
@@ -554,7 +575,9 @@ local function questPage(id, row, item)
     local meta = {}
     if info.level and info.level > 0 then meta[#meta+1] = L"Уровень: " .. info.level end
     if info.required and info.required > 0 then meta[#meta+1] = L"Требуется уровень " .. info.required end
-    return {title=P.Title(id) or ("#" .. id), meta=table.concat(meta, "   "), status=status, state=state, body=table.concat(lines, "\n"), row=row, id=id, reward=reward}
+    if steps then table.insert(meta, 1, L"Шаг " .. stepIndex .. L" из " .. #steps) end
+    return {title=P.Title(id) or ("#" .. id), meta=table.concat(meta, "   "), status=status, state=state, body=table.concat(lines, "\n"), row=row, id=id, reward=reward,
+        chainNow=now, chainStep=stepIndex}
 end
 
 -- The drop of a boss, each thing weighed, the best first: the best of a slot, then what
