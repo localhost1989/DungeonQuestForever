@@ -4495,6 +4495,54 @@ local function initialize()
     first = browsing and catalogFirst or 1
 end
 
+-- A one-time, actionable briefing for Opportunistic Education in the City of
+-- Dalaran. It starts right by the sewer entrance, but the book is far away in
+-- the Silver Enclave; missing it means running through the dungeon again.
+-- Keep the message short on screen and give the complete route in chat.
+-- A separate message is allowed when the quest changes from not taken to
+-- active and from active to ready to turn in. Reset on leaving the instance.
+local dalaranBookNotices = {}
+local function dalaranBookBrief(d, inside)
+    if not (d and d.key == "DALARAN" and inside) then
+        dalaranBookNotices = {}
+        return
+    end
+    if not (UnitFactionGroup and UnitFactionGroup("player") == "Horde") then return end
+    local id = 96987 -- Opportunistic Education / Обучение на работе
+    local taken = P.IsActive and P.IsActive(id)
+    local complete = taken and C_QuestLog and C_QuestLog.IsComplete and C_QuestLog.IsComplete(id)
+    local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+        and C_QuestLog.IsQuestFlaggedCompleted(id)
+    if done and not taken then return end
+    local phase = complete and "turnin" or taken and "book" or "pickup"
+    if dalaranBookNotices[phase] then return end
+    dalaranBookNotices[phase] = true
+    local ru = not GetLocale or GetLocale() == "ruRU"
+    local screen, detail
+    if phase == "pickup" then
+        screen = ru and "Даларан: сразу справа от входа Рекси — возьми «Обучение на работе»!"
+            or "Dalaran: Rexxie is just right of the entrance. Pick up Opportunistic Education!"
+        detail = ru and "Рекси Меднохватьс стоит справа сразу после входа из канализации. Возьми у неё задание на книгу, прежде чем уходить в город."
+            or "Rexxie Copperclutch stands immediately to the right of the sewer entrance. Take her book quest before moving into the city."
+    elseif phase == "book" then
+        screen = ru and "Не пропусти книгу! Серебряный анклав → зал порталов → дальняя полка."
+            or "Don't miss the book! Silver Enclave → portal room → back bookshelf."
+        detail = ru and "«Обучение на работе»: ищи книгу «Основание Даларана» в Серебряном анклаве, в Атриуме удачи, за залом порталов. Она выступает из книжной полки у дальней стены. Забери книгу и сдай Рекси у входа при выходе."
+            or "Opportunistic Education: find The Founding of Dalaran in the Silver Enclave, Atrium of Fortune, past the portal room. The tome sticks out from a shelf at the far wall. Return it to Rexxie near the sewer entrance."
+    else
+        screen = ru and "Книга найдена! На выходе сдай «Обучение на работе» Рекси у входа."
+            or "Book collected! Turn in Opportunistic Education to Rexxie by the entrance."
+        detail = ru and "Вернись к Рекси Меднохватьс в канализацию, рядом со входом в подземелье. Не выходи из подземелья, пока не сдашь книгу."
+            or "Go back to Rexxie Copperclutch in the sewers by the dungeon entrance. Turn in the book before leaving."
+    end
+    say(detail)
+    if RaidNotice_AddMessage and RaidWarningFrame then
+        pcall(RaidNotice_AddMessage, RaidWarningFrame, screen,
+            ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or {r=1, g=.82, b=.3})
+    end
+    if PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.MAP_PING or 3175) end
+end
+
 local unfoldRestored
 function P.Refresh()
     if not db or not atlas.char then return end
@@ -4534,6 +4582,9 @@ function P.Refresh()
         end
         result = P.Build(selected)
         local inDungeon = P.InDungeon(selected)
+        -- At the entrance and when the quest is picked up, explain where the
+        -- easy-to-miss book actually is. Never repeat it on ordinary refreshes.
+        dalaranBookBrief(selected, inDungeon)
         -- Been inside: kept, so that "go in" is not said after the run.
         if inDungeon then
             db.ranAt = type(db.ranAt) == "table" and db.ranAt or {}
