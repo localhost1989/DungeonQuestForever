@@ -872,6 +872,9 @@ local function openRoute(entry, noCard)
             if entry.share and entry.state == "missing" and entry.step == entry.id then
                 lines[#lines+1] = L"Заданием может поделиться участник группы."
             end
+            local answer = (P.QuizHint and P.QuizHint(step))
+                or (P.QuizPreview and P.QuizPreview(step))
+            if answer then lines[#lines+1] = "|cff40e070" .. answer .. "|r" end
             local hearth = P.HearthReturnAdvice and P.HearthReturnAdvice(step, entry.work)
             if hearth then lines[#lines+1] = "|cffffd34d" .. hearth .. "|r" end
             crossing(lines, place, place and atlas.PlaceName(place))
@@ -2222,6 +2225,11 @@ local function nothingToCount(id)
 end
 function P.QuestHint(id)
     if not id then return nil end
+    -- Show known quiz answers on the tracker without requiring a web search.
+    if P.QuizHint then
+        local quiz = P.QuizHint(id)
+        if quiz then return quiz end
+    end
     -- (Its steps say it, one by one, with the arrow: no paragraph over them.)
     if P.QuestSteps and P.QuestSteps[id] then return nil end
     local bare = nothingToCount(id)
