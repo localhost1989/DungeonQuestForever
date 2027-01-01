@@ -903,7 +903,7 @@ function P.ShowJunk()
     if #list > 14 then lines[#lines+1] = L"и ещё " .. (#list - 14) end
     lines[#lines+1] = L"|cffffa64dУбранное задание можно взять снова у того, кто его давал.|r"
     showCard({title=L"Мусорные задания: " .. #list, lines=lines, actions={
-        {text=L"Убрать все" .. " (" .. #list .. ")", run=function()
+        {text=L"Убрать все", run=function()
             P.AbandonQuests(list)
             if card then card:Hide() end
             local function report()
