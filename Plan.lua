@@ -1200,8 +1200,9 @@ local function usefulReward(id)
                 for i = 1, math.min(n, 32) do
                     local got, _, _, _, quality, usable, itemID = pcall(detail, i, id)
                     if got and (tonumber(quality) or 0) >= 2 and usable ~= false then
-                        if not itemID or type(GetItemInfoInstant) ~= "function" then return true end
-                        local loaded, _, _, _, _, _, classID = pcall(GetItemInfoInstant, itemID)
+                        local instant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+                        if not itemID or type(instant) ~= "function" then return true end
+                        local loaded, _, _, _, _, _, classID = pcall(instant, itemID)
                         if not loaded or classID == nil or classID == 2 or classID == 4 then return true end
                     end
                 end
