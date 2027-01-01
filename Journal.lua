@@ -2249,17 +2249,23 @@ local function hintCard(block, entry)
     local id = entry.step or entry.id
     if not (entry.working or entry.stepActive or entry.state == "active") then return end
     local hint = P.QuestHint(id)
-    if not hint then return end
-    return addLine(block, "hintcard", "|cffffd34d" .. L"Цели:" .. "|r " .. hint)
+    if hint then addLine(block, "hintcard", "|cffffd34d" .. L"Цели:" .. "|r " .. hint) end
+    -- Preview the answer while the player is still looking for the book, so they
+    -- don't walk into a quiz at the NPC and have to search the web.
+    local preview = P.QuizPreview and P.QuizPreview(id)
+    if preview then addLine(block, "quizpreview", "|cff40e070" .. preview .. "|r") end
 end
 local function hintLine(block, entry)
     local id = entry.step or entry.id
     if not (entry.working or entry.stepActive or entry.state == "active") then return end
     local hint = P.QuestHint(id)
-    if not hint then return end
     -- (Not blue and not under every card: the owner, "all blue, it looks wretched". In the
     -- unfolded card only, labelled like "куда:", and in the tip of the quest.)
-    addLine(block, "hint", "|cffffd34d" .. L"как найти:" .. "|r |cffbcb7ab" .. hint .. "|r")
+    if hint then
+        addLine(block, "hint", "|cffffd34d" .. L"как найти:" .. "|r |cffbcb7ab" .. hint .. "|r")
+    end
+    local preview = P.QuizPreview and P.QuizPreview(id)
+    if preview then addLine(block, "quizpreview", "|cff40e070" .. preview .. "|r") end
 end
 
 -- The other quests a step waits for beside the chain (a group of forerunners): each on a
