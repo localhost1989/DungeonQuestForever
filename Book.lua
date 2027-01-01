@@ -493,7 +493,9 @@ local function build()
         local state = stateOf(row)
         -- A chain already in progress should never look locked just because its
         -- final quest is not yet obtainable.
-        if steps and not row.levelLocked and not row.unknown then state = stepState(steps[now], now, now) end
+        if steps and row.state ~= "done" and not row.levelLocked and not row.unknown then
+            state = stepState(steps[now], now, now)
+        end
         items[#items+1] = {kind="quest", row=row, state=state, steps=steps, now=now, height=40}
         if steps and openChain[row.id] then
             for i, id in ipairs(steps) do
@@ -536,11 +538,15 @@ local function questPage(id, row, item)
     if steps then
         for i, step in ipairs(steps) do if step == id then stepIndex = i break end end
         stepIndex = stepIndex or now
-        -- An unmissable reminder which task is current, even when all steps
-        -- have the same localized quest title.
-        lines[#lines+1] = RUST .. L"Прогресс цепочки: " .. math.max(0, now - 1)
-            .. "/" .. #steps .. (stepIndex == now and (L" • СЕЙЧАС шаг ") or (L" • выбран шаг "))
-            .. stepIndex .. "/" .. #steps .. "|r"
+        -- Count actual turned-in quests, not a guessed (current index - 1).
+        -- Skipped and mutually exclusive steps need not be consecutive.
+        local completed = 0
+        for _, step in ipairs(steps) do
+            if C_QuestLog.IsQuestFlaggedCompleted(step) then completed = completed + 1 end
+        end
+        local stage = completed == #steps and L" • цепочка завершена"
+            or (stepIndex == now and L" • СЕЙЧАС шаг " or L" • выбран шаг ") .. stepIndex .. "/" .. #steps
+        lines[#lines+1] = RUST .. L"Прогресс цепочки: " .. completed .. "/" .. #steps .. stage .. "|r"
     end
     local status = WORD[state]
     if state == "lock" then
