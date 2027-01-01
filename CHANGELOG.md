@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.56.4
+- Quest book: clicking a chain heading now opens the quest that can actually be done at the current step, including its progress and NPC/location, instead of opening the last quest in the chain.
+- Explicit chain progress (completed / total and current step number); the left row reflects the current quest's status, not the locked final quest.
+- The selected current step advances automatically after turn-ins while the book stays open. Past steps can still be inspected individually; right-click on a chain to show or hide its full list.
+- When inspecting a past or future step, the route button clarifies that it guides toward the current step.
+- Fixes confusing repeated-name chains such as Test of Lore ("Испытание знаний") in the Scarlet Monastery preparations.
+
 ## 3.56.3
 - City of Dalaran: on entering, Horde players are reminded to pick up «Обучение на работе» (Opportunistic Education) from Rexxie just to the right of the sewer entrance.
 - Once the quest is active, an on-screen ping and detailed chat hint point to The Founding of Dalaran: Silver Enclave, past the portal room, at the far bookshelf in the Atrium of Fortune.
