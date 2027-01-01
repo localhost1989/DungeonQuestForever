@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.56.5
+- Before leaving on a long quest errand that must be returned to a distant quest giver, a single timely ping reminds the player to check whether binding the Hearthstone at a convenient nearby inn would save the return journey.
+- Show the known quest turn-in NPC and current Hearthstone bind location (when available) in the detailed hint, in the quest route card and in the quest book.
+- Advise only while the character is still near the turn-in giver, with a known distant outside objective. No warning after setting out, for nearby/unknown objectives or completed quests; reminders are throttled.
+- The addon only suggests an innkeeper binding; changing the Hearthstone home requires speaking to an innkeeper. Includes Russian and English text.
+
 ## 3.56.4
 - Quest book: clicking a chain heading now opens the quest that can actually be done at the current step, including its progress and NPC/location, instead of opening the last quest in the chain.
 - Explicit chain progress (completed / total and current step number); the left row reflects the current quest's status, not the locked final quest.
