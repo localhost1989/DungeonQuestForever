@@ -556,6 +556,11 @@ local function questPage(id, row, item)
         elseif row.note then status = status .. ": " .. row.note end
     end
     head(L"Что делать")
+    local answer = (P.QuizHint and P.QuizHint(id))
+        or (P.QuizPreview and P.QuizPreview(id))
+    if answer then
+        lines[#lines+1] = "|cff40e070" .. answer .. "|r"
+    end
     local live = P.IsActive and P.IsActive(id) and P.Objectives and P.Objectives(id)
     if live and live ~= "" then lines[#lines+1] = INK .. L"Твой прогресс: " .. live .. "|r" end
     if info.text then lines[#lines+1] = INK .. info.text .. "|r" end
