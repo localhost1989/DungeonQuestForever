@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.56.7
+- Fix Test of Lore quiz steps (#6627 Braug Dimspirit and #6628 Parqual Fintallas) being incorrectly treated as work inside Scarlet Monastery due to inconsistent live gossip objective types.
+- Active quiz quests now point to their actual NPCs outside the dungeon; the quest journal shows whom to speak to and the verified correct answer.
+- The still-in-progress quiz prerequisite in the longer Scarlet Monastery chain is now classified as an outdoor errand rather than encouraging a trip back to the monastery.
+- The step hint instructs the player to answer the NPC's question before turning in the quest.
+
 ## 3.56.6
 - Verified quest quiz answers are built in: Braug Dimspirit (Test of Lore #6627) -> Neltharion; Parqual Fintallas (#6628) -> Ner'zhul.
 - When speaking with the matching NPC during the active quiz quest, a prominent answer panel, sound and chat hint show exactly which answer to choose. No automatic gossip selection.
