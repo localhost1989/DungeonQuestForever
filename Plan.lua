@@ -23,6 +23,12 @@ end
 -- takes it in. The owner, 21.11.2026, at the Monastery with the Test of Lore whose question
 -- Parqual asks in the Undercity: "I came, and now what?" - the page had it as done inside.
 local function talkOnly(id)
+    -- These two Test of Lore examination stages are answered at the same NPC
+    -- who gives/accepts them, OUTSIDE the Scarlet Monastery. Some Forever
+    -- clients expose the gossip question as a non-"event" quest objective;
+    -- relying on the generic objective-type test incorrectly categorizes it as
+    -- dungeon work and sends players back to Scarlet Monastery.
+    if id == 6627 or id == 6628 then return true end
     if P.InsideSpots and P.InsideSpots[id] then return false end
     if atlas.EndsInside and atlas.EndsInside(id) then return false end
     local ok, goals = pcall(field, id, "objectives")
@@ -463,8 +469,10 @@ function P.Build(d)
                 elseif talkOnly(id) and P.Where(id, "ends") then
                     local to, full, place = P.Where(id, "ends")
                     row.place, row.talk = place, true
-                    row.note = L"Поговори: " .. to
-                    row.detail = full and (L"Поговори: " .. full)
+                    local quiz = P.QuizAnswer and P.QuizAnswer(id)
+                    local answerText = quiz and ((GetLocale and GetLocale() == "ruRU") and " • Ответ: " or " • Answer: ") .. quiz or ""
+                    row.note = L"Поговори: " .. to .. answerText
+                    row.detail = full and (L"Поговори: " .. full .. answerText) or row.note
                     row.short = to
                     row.turnIn = true
                 else
@@ -504,12 +512,23 @@ function P.Build(d)
                         row.note = L"Сначала сдай " .. title
                         row.detail = row.note .. (full and (": " .. full) or "")
                     elseif active(step) then
-                        local what = P.Objectives(step)
                         row.act = "doing"
-                        local work = atlas.QuestWork and atlas.QuestWork(step, d)[1]
-                        if work then row.work, row.place = work, work end
-                        row.note = L"Сначала выполни " .. title
-                        row.detail = row.note .. (what and (": " .. what) or "")
+                        if talkOnly(step) then
+                            -- A prerequisite quiz is completed by talking to its NPC
+                            -- outside the dungeon, not by running back to the portal.
+                            local to, full, place = P.Where(step, "ends")
+                            row.place, row.talk = place, true
+                            local answer = P.QuizAnswer and P.QuizAnswer(step)
+                            row.note = L"Сначала поговори с " .. (to or P.Title(step))
+                                .. (answer and (" • " .. ((GetLocale and GetLocale() == "ruRU") and "Ответ: " or "Answer: ") .. answer) or "")
+                            row.detail = full and (L"Поговори с " .. full) or row.note
+                        else
+                            local what = P.Objectives(step)
+                            local work = atlas.QuestWork and atlas.QuestWork(step, d)[1]
+                            if work then row.work, row.place = work, work end
+                            row.note = L"Сначала выполни " .. title
+                            row.detail = row.note .. (what and (": " .. what) or "")
+                        end
                     else
                         local from, full, place = P.Where(step, "starts")
                         row.act, row.place = "take", place
@@ -517,7 +536,7 @@ function P.Build(d)
                         row.detail = L"Сначала " .. title .. (full and (L" — взять: " .. full) or "")
                     end
                     -- A follow-up to a quest already picked up for this run can wait until inside.
-                    if (members[step] and active(step)) or startsInside(step,d) then
+                    if not talkOnly(step) and ((members[step] and active(step)) or startsInside(step,d)) then
                         row.zone = "inside"
                         result.inside = result.inside+1
                     else

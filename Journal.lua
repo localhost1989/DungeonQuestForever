@@ -2132,6 +2132,15 @@ function P.NowText(entry)
     local okChain, list, at = pcall(P.Chain, ((entry.step ~= entry.id and entry.id) or entry.leads) or entry.id)
     local head = (okChain and type(list) == "table" and #list > 1 and at) and (L"Сейчас, шаг " .. at .. L" из " .. #list .. ": ") or (L"Сейчас: ")
     local active = P.IsActive(id)
+    -- A dialogue quiz is not complete until the answer is chosen at its NPC.
+    -- Never tell the player to return to the dungeon or simply "turn in"
+    -- while Parqual/Braug are still waiting for the question to be answered.
+    if entry.talk and active and not (C_QuestLog.IsComplete and C_QuestLog.IsComplete(id)) then
+        local to = P.Where(id, "ends")
+        local hint = P.QuizHint and P.QuizHint(id)
+        return head .. L"Поговори с NPC: " .. title .. (to and (" — " .. to) or "")
+            .. (hint and (" • " .. hint) or "")
+    end
     if entry.handin or (entry.stepActive and entry.act == "turnin") or (active and C_QuestLog.IsComplete and C_QuestLog.IsComplete(id)) then
         local to = P.Where(id, "ends")
         return head .. L"сдай " .. title .. (to and (" — " .. to) or "")
