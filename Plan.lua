@@ -472,7 +472,7 @@ function P.Build(d)
                     local quiz = P.QuizAnswer and P.QuizAnswer(id)
                     local answerText = quiz and ((GetLocale and GetLocale() == "ruRU") and " • Ответ: " or " • Answer: ") .. quiz or ""
                     row.note = L"Поговори: " .. to .. answerText
-                    row.detail = (full and (L"Поговори: " .. full) or row.note) .. answerText
+                    row.detail = full and (L"Поговори: " .. full .. answerText) or row.note
                     row.short = to
                     row.turnIn = true
                 else
@@ -512,12 +512,23 @@ function P.Build(d)
                         row.note = L"Сначала сдай " .. title
                         row.detail = row.note .. (full and (": " .. full) or "")
                     elseif active(step) then
-                        local what = P.Objectives(step)
                         row.act = "doing"
-                        local work = atlas.QuestWork and atlas.QuestWork(step, d)[1]
-                        if work then row.work, row.place = work, work end
-                        row.note = L"Сначала выполни " .. title
-                        row.detail = row.note .. (what and (": " .. what) or "")
+                        if talkOnly(step) then
+                            -- A prerequisite quiz is completed by talking to its NPC
+                            -- outside the dungeon, not by running back to the portal.
+                            local to, full, place = P.Where(step, "ends")
+                            row.place, row.talk = place, true
+                            local answer = P.QuizAnswer and P.QuizAnswer(step)
+                            row.note = L"Сначала поговори с " .. (to or P.Title(step))
+                                .. (answer and (" • " .. ((GetLocale and GetLocale() == "ruRU") and "Ответ: " or "Answer: ") .. answer) or "")
+                            row.detail = full and (L"Поговори с " .. full) or row.note
+                        else
+                            local what = P.Objectives(step)
+                            local work = atlas.QuestWork and atlas.QuestWork(step, d)[1]
+                            if work then row.work, row.place = work, work end
+                            row.note = L"Сначала выполни " .. title
+                            row.detail = row.note .. (what and (": " .. what) or "")
+                        end
                     else
                         local from, full, place = P.Where(step, "starts")
                         row.act, row.place = "take", place
@@ -525,7 +536,7 @@ function P.Build(d)
                         row.detail = L"Сначала " .. title .. (full and (L" — взять: " .. full) or "")
                     end
                     -- A follow-up to a quest already picked up for this run can wait until inside.
-                    if (members[step] and active(step)) or startsInside(step,d) then
+                    if not talkOnly(step) and ((members[step] and active(step)) or startsInside(step,d)) then
                         row.zone = "inside"
                         result.inside = result.inside+1
                     else
